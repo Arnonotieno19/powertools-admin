@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/router";
 import { navigation } from "@/config/navigation";
 import { hasPermission } from "@/config/permissions";
@@ -28,7 +29,7 @@ export default function Sidebar() {
   return <>
     {sidebarOpen && <button className={styles.overlay} aria-label="Close navigation" onClick={() => setSidebarOpen(false)}/>}
     <aside className={`${styles.sidebar} ${sidebarOpen ? styles.sidebarOpen : ""}`}>
-      <div className={styles.brandWrap}><Link href="/" className={styles.brand} onClick={() => setSidebarOpen(false)}><span className={styles.brandIcon}>T</span>Tool<span>Mart</span></Link></div>
+      <div className={styles.brandWrap}><Link href="/" className={styles.brand} onClick={() => setSidebarOpen(false)} aria-label="Wajuzi admin home"><Image src="/wajuzi-logo1.jpeg" alt="Wajuzi Power Tools" width={156} height={52} priority /></Link></div>
       <nav className={styles.nav} aria-label="Admin navigation">{items.map((item, index) => <div key={item.href + item.label}>{(item.section && (index === 0 || items[index - 1]?.section !== item.section)) ? <div className={styles.section}>{item.section}</div> : null}<Link href={item.href} onClick={() => setSidebarOpen(false)} className={`${styles.navItem} ${isActive(item) ? styles.active : ""}`}><span className={styles.navIcon}>{item.icon}</span>{item.label}{item.badge ? <span className={styles.badge}>{item.badge}</span> : null}</Link></div>)}</nav>
       <div className={styles.sidebarBottom}><div className={styles.user}><div className={styles.avatar}>{initials}</div><div><small>{ROLE_LABELS[user?.role]}</small><strong>{user?.firstName} {user?.lastName}</strong></div></div></div>
     </aside>

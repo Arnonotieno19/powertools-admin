@@ -1,6 +1,6 @@
 .page { min-height: 100vh; background: #fff; display: grid; place-items: center; padding: 48px 20px 100px; }
 .wrap { width: min(100%, 520px); }
-.brand { display: inline-flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 800; margin-bottom: 46px; }
+.brand { display: inline-flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 800; margin-bottom: 46px; }.brand img { width: 180px; height: 60px; object-fit: contain; }
 .brandIcon { width: 36px; height: 36px; display: grid; place-items: center; background: var(--primary); color: #111; }
 .brand span { color: var(--primary-dark); }
 .card { border: 1px solid var(--border); padding: 38px 42px; box-shadow: var(--shadow); }
