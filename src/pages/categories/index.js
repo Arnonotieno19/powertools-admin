@@ -1,2 +1,5 @@
-import CatalogManager from "@/components/products/CatalogManager";
-export default function CategoriesPage(){ return <CatalogManager type="category"/>; }
+import CategoryManager from "@/components/categories/CategoryManager";
+
+export default function CategoriesPage() {
+  return <CategoryManager />;
+}

@@ -1,0 +1,103 @@
+.action {
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 4px;
+  padding: 6px 9px;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.1;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    filter 160ms ease,
+    transform 160ms ease;
+}
+
+.action svg {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+}
+.action:hover:not(:disabled) {
+  filter: brightness(0.92);
+}
+.action:focus-visible {
+  outline: 2px solid #ed9d10;
+  outline-offset: 2px;
+}
+.action:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+.view {
+  background: #475569;
+  color: #fff;
+}
+.edit {
+  background: #245fbd;
+  color: #fff;
+}
+.enable {
+  background: #087c4b;
+  color: #fff;
+}
+.disable {
+  background: #f59a00;
+  color: #171717;
+}
+.delete {
+  background: #bc2835;
+  color: #fff;
+}
+.create,
+.save,
+.package {
+  background: #ff9900;
+  color: #171717;
+}
+.sliders {
+  background: #475569;
+  color: #fff;
+}
+.movements {
+  background: #245fbd;
+  color: #fff;
+}
+
+.download,
+.sliders,
+.view,
+.movements {
+  background-color: #475569;
+  color: #fff;
+}
+
+.search,
+.external,
+.package,
+.create,
+.save {
+  background-color: #ff9900;
+  color: #171717;
+}
+
+.back,
+.reset,
+.print {
+  background: #fff;
+  border: 1px solid #d6dce3;
+  color: #273444;
+}
+
+@media (max-width: 700px) {
+  .action {
+    min-height: 40px;
+    padding: 8px 9px;
+  }
+}

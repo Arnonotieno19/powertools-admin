@@ -1,15 +1,1198 @@
-import { useEffect,useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/router";
+import {
+  Autocomplete,
+  Box,
+  CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  Skeleton,
+  TextField,
+} from "@mui/material";
 import AdminLayout from "@/components/layout/AdminLayout";
 import PageHeader from "@/components/common/PageHeader";
-import Button from "@/components/common/Button";
-import SearchInput from "@/components/common/SearchInput";
-import StatusBadge from "@/components/common/StatusBadge";
-import Pagination from "@/components/common/Pagination";
-import Loader from "@/components/common/Loader";
-import EmptyState from "@/components/common/EmptyState";
+import CatalogActionButton from "@/components/catalog/CatalogActionButton";
+import CatalogPagination from "@/components/common/CatalogPagination";
 import ErrorState from "@/components/common/ErrorState";
+import { PERMISSIONS, hasPermission } from "@/config/permissions";
+import { useAuthStore } from "@/store/authStore";
+import usePageSizePreference from "@/hooks/usePageSizePreference";
 import { inventoryService } from "@/services/inventoryService";
-import { PERMISSIONS } from "@/config/permissions";
-import styles from "@/styles/Tables.module.css";
-export default function Movements(){const router=useRouter();const routeSearch=typeof router.query.search==="string"?router.query.search:"";const [filters,setFilters]=useState({search:"",date:"",warehouse:"",type:"",user:""});const [page,setPage]=useState(1);const [result,setResult]=useState(null);const [error,setError]=useState("");const search=filters.search||routeSearch;useEffect(()=>{let active=true;inventoryService.getStockMovements({...filters,search,page:page-1,size:10}).then((data)=>{if(active)setResult(data)}).catch((err)=>{if(active)setError(err.message)});return()=>{active=false}},[filters,search,page]);const update=(key,value)=>{setFilters((current)=>({...current,[key]:value}));setPage(1)};return <AdminLayout permission={PERMISSIONS.INVENTORY_VIEW}><PageHeader title="Stock Movements" description="The auditable ledger for receipts, sales, reservations, returns and adjustments."><Button href="/inventory" variant="outline">Back</Button></PageHeader><section className={styles.panel}><div className={styles.toolbar}><SearchInput value={search} onChange={(e)=>update("search",e.target.value)} placeholder="Search SKU, product or reference..."/><input className={styles.select} aria-label="Movement date" type="date" value={filters.date} onChange={(e)=>update("date",e.target.value)}/><select className={styles.select} value={filters.warehouse} onChange={(e)=>update("warehouse",e.target.value)}><option value="">All warehouses</option><option>Nairobi Main Warehouse</option><option>CBD Shop</option><option>Mombasa Warehouse</option></select><select className={styles.select} value={filters.type} onChange={(e)=>update("type",e.target.value)}><option value="">All movement types</option>{["PURCHASE_RECEIPT","SALE","RETURN","ADJUSTMENT","DAMAGE","TRANSFER_IN","TRANSFER_OUT","ORDER_RESERVATION","ORDER_RELEASE"].map((item)=><option key={item}>{item}</option>)}</select><input className={styles.select} aria-label="Performed by" placeholder="User" value={filters.user} onChange={(e)=>update("user",e.target.value)}/></div>{error?<ErrorState message={error}/>:!result?<Loader label="Loading stock movements…"/>:result.content.length===0?<EmptyState title="No movements found"/>:<><div className={styles.wrap}><table className={styles.table}><thead><tr><th>Date</th><th>SKU</th><th>Product</th><th>Warehouse</th><th>Movement</th><th>Quantity</th><th>Balance</th><th>Reference</th><th>Performed By</th></tr></thead><tbody>{result.content.map((movement)=><tr key={movement.id}><td>{new Date(movement.date).toLocaleString("en-KE")}</td><td><strong>{movement.sku}</strong></td><td>{movement.product}</td><td>{movement.warehouse}</td><td><StatusBadge status={movement.type}/></td><td><strong style={{color:movement.quantity<0?"var(--red)":"var(--green)"}}>{movement.quantity>0?`+${movement.quantity}`:movement.quantity}</strong></td><td>{movement.balance}</td><td>{movement.reference}</td><td>{movement.performedBy}</td></tr>)}</tbody></table></div><Pagination page={page} pages={result.totalPages} onChange={setPage}/></>}</section></AdminLayout>}
+import styles from "@/styles/StockMovements.module.css";
+
+const zone = "Africa/Nairobi";
+
+function localDate(date) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: zone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+  const values = Object.fromEntries(
+    parts.map(({ type, value }) => [type, value]),
+  );
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
+function addMonths(value, amount) {
+  const date = new Date(`${value}T12:00:00`);
+  const day = date.getDate();
+  date.setDate(1);
+  date.setMonth(date.getMonth() + amount);
+  date.setDate(
+    Math.min(
+      day,
+      new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate(),
+    ),
+  );
+  return localDate(date);
+}
+
+function defaultRange() {
+  const to = localDate(new Date());
+  return { from: addMonths(to, -1), to };
+}
+
+function movementDate(value) {
+  if (!value) return "Unavailable";
+  return new Intl.DateTimeFormat("en-KE", {
+    timeZone: zone,
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date(value));
+}
+
+function signed(value) {
+  if (value == null) return "Unavailable";
+  return value > 0 ? `+${value}` : String(value);
+}
+
+function Delta({ value }) {
+  if (value == null)
+    return <span className={styles.unavailable}>Unavailable</span>;
+  return (
+    <span
+      className={value > 0 ? styles.positive : value < 0 ? styles.negative : ""}
+    >
+      {signed(value)}
+    </span>
+  );
+}
+
+function MovementAutocomplete({
+  options,
+  value,
+  inputValue,
+  loading,
+  onChange,
+  onInputChange,
+  onOpen,
+  label,
+  placeholder,
+  noOptionsText,
+  product = false,
+  onLoadMore,
+}) {
+  return (
+    <Autocomplete
+      autoHighlight
+      clearOnEscape
+      filterOptions={(items) => items}
+      getOptionLabel={(option) =>
+        product ? `${option.name} · ${option.sku}` : option.fullName
+      }
+      getOptionKey={(option) => option.id}
+      isOptionEqualToValue={(option, selected) => option.id === selected.id}
+      loading={loading}
+      noOptionsText={noOptionsText}
+      onChange={onChange}
+      onInputChange={onInputChange}
+      onOpen={onOpen}
+      options={options}
+      renderInput={(params) => (
+        <TextField
+          {...params}
+          fullWidth
+          label={label}
+          placeholder={placeholder}
+          size="small"
+          InputProps={{
+            ...params.InputProps,
+            endAdornment: (
+              <>
+                {loading ? (
+                  <CircularProgress color="inherit" size={17} />
+                ) : null}
+                {params.InputProps.endAdornment}
+              </>
+            ),
+          }}
+        />
+      )}
+      renderOption={(props, option) => {
+        const { key, ...optionProps } = props;
+        return (
+          <li {...optionProps} key={key}>
+            {product ? (
+              <div className={styles.autocompleteOption}>
+                {option.imageUrl ? (
+                  <Box
+                    alt=""
+                    component="img"
+                    loading="lazy"
+                    src={option.imageUrl}
+                  />
+                ) : (
+                  <span aria-hidden="true" className={styles.noThumbnail}>
+                    —
+                  </span>
+                )}
+                <span className={styles.optionText}>
+                  <strong>{option.name}</strong>
+                  <small>
+                    SKU {option.sku} · Product ID {option.productId}
+                  </small>
+                </span>
+              </div>
+            ) : (
+              <div className={styles.optionText}>
+                <strong>{option.fullName}</strong>
+                <small>
+                  {option.username || option.role || `User ID ${option.id}`}
+                </small>
+              </div>
+            )}
+          </li>
+        );
+      }}
+      slotProps={
+        product
+          ? undefined
+          : {
+              listbox: {
+                onScroll: (event) => {
+                  const list = event.currentTarget;
+                  if (
+                    list.scrollTop + list.clientHeight >=
+                    list.scrollHeight - 24
+                  ) {
+                    onLoadMore?.();
+                  }
+                },
+              },
+            }
+      }
+      value={value}
+      inputValue={inputValue}
+    />
+  );
+}
+
+function Summary({ summary, loading }) {
+  const items = [
+    ["Total movements", summary?.totalMovements],
+    ["Physical units received / added", summary?.physicalUnitsIn],
+    ["Physical units issued / removed", summary?.physicalUnitsOut],
+    ["Adjustment transactions", summary?.adjustmentMovements],
+  ];
+  return (
+    <div className={styles.summaryGrid}>
+      {items.map(([label, value]) => (
+        <div className={styles.summaryCard} key={label}>
+          <span className={styles.summaryLabel}>{label}</span>
+          {loading ? (
+            <Skeleton animation="wave" height={30} width="42%" />
+          ) : (
+            <strong className={styles.summaryValue}>{value ?? 0}</strong>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Balance({ before, after }) {
+  return (
+    <>
+      {before == null || after == null ? (
+        <span className={styles.unavailable}>Unavailable</span>
+      ) : (
+        <span>
+          {before} <span aria-hidden="true">→</span> <strong>{after}</strong>
+        </span>
+      )}
+    </>
+  );
+}
+
+export default function Movements() {
+  const router = useRouter();
+  const user = useAuthStore((state) => state.user);
+  const initialRange = useMemo(() => defaultRange(), []);
+  const [filters, setFilters] = useState({
+    from: initialRange.from,
+    to: initialRange.to,
+    productId: "",
+    warehouseId: "",
+    type: "",
+    userId: "",
+  });
+  const [dateDraft, setDateDraft] = useState(initialRange);
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = usePageSizePreference(
+    "stockMovementRowsPerPage",
+    10,
+  );
+  const [result, setResult] = useState(null);
+  const [summary, setSummary] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [summaryLoading, setSummaryLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [summaryError, setSummaryError] = useState("");
+  const [exportError, setExportError] = useState("");
+  const [listRetry, setListRetry] = useState(0);
+  const [summaryRetry, setSummaryRetry] = useState(0);
+  const [options, setOptions] = useState({ warehouses: [], movementTypes: [] });
+  const [dateError, setDateError] = useState("");
+  const [productValue, setProductValue] = useState(null);
+  const [productInput, setProductInput] = useState("");
+  const [productOptions, setProductOptions] = useState([]);
+  const [productLoading, setProductLoading] = useState(false);
+  const [legacyProductSearch, setLegacyProductSearch] = useState("");
+  const [userValue, setUserValue] = useState(null);
+  const [userInput, setUserInput] = useState("");
+  const [userOptions, setUserOptions] = useState([]);
+  const [userPages, setUserPages] = useState(0);
+  const [userPage, setUserPage] = useState(0);
+  const [userLoading, setUserLoading] = useState(false);
+  const [userLoadingMore, setUserLoadingMore] = useState(false);
+  const [userLookupError, setUserLookupError] = useState("");
+  const [details, setDetails] = useState(null);
+  const [detailsLoading, setDetailsLoading] = useState(false);
+  const [detailsError, setDetailsError] = useState("");
+  const debounceRef = useRef(null);
+  const userAbortRef = useRef(null);
+  const userLoadingMoreRef = useRef(false);
+  const routeInitialized = useRef(false);
+  const restoredScroll = useRef(false);
+
+  const filterParams = useMemo(
+    () => ({
+      from: filters.from,
+      to: filters.to,
+      productId: filters.productId,
+      warehouseId: filters.warehouseId,
+      type: filters.type,
+      userId: filters.userId,
+    }),
+    [filters],
+  );
+  const filterKey = useMemo(() => JSON.stringify(filterParams), [filterParams]);
+  const canExport = hasPermission(user, PERMISSIONS.STOCK_MOVEMENT_EXPORT);
+
+  const validateRange = useCallback((from, to) => {
+    if (!from || !to) return "Both From and To dates are required.";
+    if (to < from) return "To Date must not precede From Date.";
+    if (to > localDate(new Date())) return "To Date cannot be in the future.";
+    if (to > addMonths(from, 3))
+      return "Choose a date range of no more than three calendar months.";
+    return "";
+  }, []);
+
+  const changeFilters = useCallback((updates) => {
+    setFilters((current) => ({ ...current, ...updates }));
+    setPage(0);
+  }, []);
+
+  useEffect(() => {
+    if (!router.isReady || routeInitialized.current) return;
+    const query = { ...router.query };
+    const timer = window.setTimeout(() => {
+      const range = defaultRange();
+      const next = {
+        from: typeof query.from === "string" ? query.from : range.from,
+        to: typeof query.to === "string" ? query.to : range.to,
+        productId: typeof query.productId === "string" ? query.productId : "",
+        warehouseId:
+          typeof query.warehouseId === "string"
+            ? query.warehouseId
+            : typeof query.warehouse === "string" &&
+                /^\d+$/.test(query.warehouse)
+              ? query.warehouse
+              : "",
+        type: typeof query.type === "string" ? query.type : "",
+        userId: typeof query.userId === "string" ? query.userId : "",
+      };
+      const legacySearch =
+        typeof query.sku === "string"
+          ? query.sku
+          : typeof query.search === "string"
+            ? query.search
+            : "";
+      setFilters(next);
+      setDateDraft({ from: next.from, to: next.to });
+      if (!next.productId && legacySearch) setLegacyProductSearch(legacySearch);
+      if (typeof query.page === "string" && /^\d+$/.test(query.page))
+        setPage(Number(query.page));
+      if (
+        typeof query.size === "string" &&
+        [10, 25, 50, 100].includes(Number(query.size))
+      ) {
+        setPageSize(Number(query.size));
+      }
+      routeInitialized.current = true;
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [router.isReady, router.query, setPageSize]);
+
+  useEffect(() => {
+    let active = true;
+    inventoryService
+      .getMovementOptions()
+      .then((data) => {
+        if (active) setOptions(data);
+      })
+      .catch(() => {
+        if (active) setOptions({ warehouses: [], movementTypes: [] });
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!routeInitialized.current) return undefined;
+    const abort = new AbortController();
+    let active = true;
+    setLoading(true);
+    setError("");
+    inventoryService
+      .getMovementLedger(
+        { ...filterParams, page, size: pageSize },
+        { signal: abort.signal },
+      )
+      .then((data) => {
+        if (active) setResult(data);
+      })
+      .catch((requestError) => {
+        if (active && requestError.name !== "AbortError")
+          setError(requestError.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+      abort.abort();
+    };
+  }, [filterKey, page, pageSize, filterParams, listRetry]);
+
+  useEffect(() => {
+    if (!routeInitialized.current) return undefined;
+    const abort = new AbortController();
+    let active = true;
+    setSummaryLoading(true);
+    setSummaryError("");
+    inventoryService
+      .getMovementSummary(filterParams, { signal: abort.signal })
+      .then((data) => {
+        if (active) setSummary(data);
+      })
+      .catch((requestError) => {
+        if (active && requestError.name !== "AbortError") {
+          setSummaryError(requestError.message);
+        }
+      })
+      .finally(() => {
+        if (active) setSummaryLoading(false);
+      });
+    return () => {
+      active = false;
+      abort.abort();
+    };
+  }, [filterKey, filterParams, summaryRetry]);
+
+  useEffect(() => {
+    if (!router.isReady || !routeInitialized.current) return;
+    const query = Object.fromEntries(
+      Object.entries({ ...filterParams, page, size: pageSize }).filter(
+        ([, value]) => value !== "" && value != null,
+      ),
+    );
+    router.replace({ pathname: "/inventory/movements", query }, undefined, {
+      shallow: true,
+      scroll: false,
+    });
+  }, [router, router.isReady, filterParams, page, pageSize]);
+
+  useEffect(() => {
+    if (!router.isReady || loading || restoredScroll.current) return;
+    try {
+      const savedUrl = sessionStorage.getItem("movementReturnUrl");
+      const savedScroll = sessionStorage.getItem("movementReturnScroll");
+      const currentUrl = `${router.asPath.split("?")[0]}?${new URLSearchParams(
+        Object.entries({ ...filterParams, page, size: pageSize }).filter(
+          ([, value]) => value !== "" && value != null,
+        ),
+      )}`;
+      if (savedUrl && currentUrl === savedUrl && savedScroll) {
+        requestAnimationFrame(() => window.scrollTo(0, Number(savedScroll)));
+        sessionStorage.removeItem("movementReturnScroll");
+        restoredScroll.current = true;
+      }
+    } catch {
+      // Scroll restoration is an enhancement; listing navigation still works without storage.
+    }
+  }, [filterParams, loading, page, pageSize, router.asPath, router.isReady]);
+
+  useEffect(() => {
+    if (!filters.productId || !router.isReady) return undefined;
+    const abort = new AbortController();
+    inventoryService
+      .getMovementProducts(filters.productId, { signal: abort.signal })
+      .then((items) => {
+        const selected = items.find(
+          (item) => String(item.productId) === filters.productId,
+        );
+        if (selected) {
+          setProductOptions(items);
+          setProductValue(selected);
+          setProductInput(`${selected.name} · ${selected.sku}`);
+        }
+      })
+      .catch(() => {});
+    return () => abort.abort();
+  }, [filters.productId, router.isReady]);
+
+  useEffect(() => {
+    if (!legacyProductSearch || filters.productId) return undefined;
+    const abort = new AbortController();
+    inventoryService
+      .getMovementProducts(legacyProductSearch, { signal: abort.signal })
+      .then((items) => {
+        if (abort.signal.aborted || !items.length) return;
+        const selected = items[0];
+        setProductOptions(items);
+        setProductValue(selected);
+        setProductInput(`${selected.name} · ${selected.sku}`);
+        setFilters((current) => ({
+          ...current,
+          productId: String(selected.productId),
+        }));
+        setPage(0);
+        setLegacyProductSearch("");
+      })
+      .catch(() => {});
+    return () => abort.abort();
+  }, [filters.productId, legacyProductSearch]);
+
+  useEffect(() => {
+    const query = productInput.trim();
+    if (
+      !query ||
+      (productValue &&
+        query === `${productValue.name} · ${productValue.sku}`) ||
+      (query.length < 2 && !/^\d+$/.test(query))
+    ) {
+      return undefined;
+    }
+    const abort = new AbortController();
+    clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => {
+      setProductLoading(true);
+      inventoryService
+        .getMovementProducts(query, { signal: abort.signal })
+        .then((items) => setProductOptions(items))
+        .catch((requestError) => {
+          if (requestError.name !== "AbortError") setProductOptions([]);
+        })
+        .finally(() => {
+          if (!abort.signal.aborted) setProductLoading(false);
+        });
+    }, 300);
+    return () => {
+      abort.abort();
+      clearTimeout(debounceRef.current);
+    };
+  }, [productInput, productValue]);
+
+  const loadUserPage = useCallback(
+    async (nextPage, search = userInput, append = false) => {
+      if (userAbortRef.current) userAbortRef.current.abort();
+      const abort = new AbortController();
+      userAbortRef.current = abort;
+      if (append) {
+        userLoadingMoreRef.current = true;
+        setUserLoadingMore(true);
+      } else setUserLoading(true);
+      try {
+        const data = await inventoryService.getMovementUsers(
+          search,
+          nextPage,
+          10,
+          {
+            signal: abort.signal,
+          },
+        );
+        if (abort.signal.aborted) return;
+        setUserOptions((current) => {
+          const combined = append
+            ? [...current, ...data.content]
+            : data.content;
+          return [...new Map(combined.map((item) => [item.id, item])).values()];
+        });
+        setUserPage(data.page);
+        setUserPages(data.totalPages);
+      } catch (requestError) {
+        if (requestError.name !== "AbortError")
+          setUserLookupError(requestError.message);
+      } finally {
+        if (userAbortRef.current === abort) {
+          userLoadingMoreRef.current = false;
+          setUserLoading(false);
+          setUserLoadingMore(false);
+        }
+      }
+    },
+    [userInput],
+  );
+
+  const openUsers = useCallback(
+    (loadMore = false) => {
+      if (loadMore) {
+        if (
+          !userLoading &&
+          !userLoadingMoreRef.current &&
+          userPage + 1 < userPages
+        ) {
+          loadUserPage(userPage + 1, userInput, true);
+        }
+      } else if (!userOptions.length) {
+        setUserLookupError("");
+        loadUserPage(0, userInput, false);
+      }
+    },
+    [
+      loadUserPage,
+      userLoading,
+      userOptions.length,
+      userPage,
+      userPages,
+      userInput,
+    ],
+  );
+
+  useEffect(() => {
+    if (!userInput || (userValue && userInput === userValue.fullName))
+      return undefined;
+    const timer = setTimeout(() => {
+      setUserOptions([]);
+      setUserPage(0);
+      setUserLookupError("");
+      loadUserPage(0, userInput, false);
+    }, 300);
+    return () => {
+      clearTimeout(timer);
+      userAbortRef.current?.abort();
+    };
+  }, [loadUserPage, userInput, userValue]);
+
+  const selectProduct = (_, option, reason) => {
+    setProductValue(option);
+    if (reason === "clear" || !option) {
+      setProductInput("");
+      changeFilters({ productId: "" });
+      return;
+    }
+    setProductInput(`${option.name} · ${option.sku}`);
+    changeFilters({ productId: String(option.productId) });
+  };
+
+  const updateUrlAndNavigate = useCallback(
+    async (record) => {
+      try {
+        const query = new URLSearchParams(
+          Object.entries({ ...filterParams, page, size: pageSize }).filter(
+            ([, value]) => value !== "" && value != null,
+          ),
+        ).toString();
+        const returnUrl = `/inventory/movements?${query}`;
+        sessionStorage.setItem("movementReturnUrl", returnUrl);
+        sessionStorage.setItem("movementReturnScroll", String(window.scrollY));
+        sessionStorage.setItem("movementReturnId", String(record.id));
+        await router.push(
+          `/inventory/source-transactions/${record.id}?${query}&back=1&sourceMovementId=${record.id}`,
+        );
+      } catch (navigationError) {
+        setError(
+          navigationError.message || "Unable to open the source transaction.",
+        );
+      }
+    },
+    [filterParams, page, pageSize, router],
+  );
+
+  const openDetails = async (id) => {
+    setDetailsLoading(true);
+    setDetailsError("");
+    setDetails({ id });
+    try {
+      const movement = await inventoryService.getMovementRecord(id);
+      setDetails({ movement });
+    } catch (requestError) {
+      setDetailsError(requestError.message || "Unable to load this movement.");
+    } finally {
+      setDetailsLoading(false);
+    }
+  };
+
+  const changeDate = (key, value) => {
+    setDateDraft((current) => {
+      const next = { ...current, [key]: value };
+      setDateError(validateRange(next.from, next.to));
+      return next;
+    });
+  };
+
+  const applyFilters = () => {
+    const message = validateRange(dateDraft.from, dateDraft.to);
+    setDateError(message);
+    if (!message) changeFilters({ from: dateDraft.from, to: dateDraft.to });
+  };
+
+  const resetFilters = () => {
+    const range = defaultRange();
+    setFilters({
+      ...range,
+      productId: "",
+      warehouseId: "",
+      type: "",
+      userId: "",
+    });
+    setDateDraft(range);
+    setProductValue(null);
+    setProductInput("");
+    setUserValue(null);
+    setUserInput("");
+    setDateError("");
+    setPage(0);
+  };
+
+  const choosePreset = (months, days) => {
+    const to = localDate(new Date());
+    const from = months
+      ? addMonths(to, -months)
+      : localDate(new Date(Date.now() - (days - 1) * 86400000));
+    setDateDraft({ from, to });
+    setFilters((current) => ({ ...current, from, to }));
+    setDateError("");
+    setPage(0);
+  };
+
+  const exportCsv = async () => {
+    setExportError("");
+    try {
+      const blob = await inventoryService.exportMovementCsv(filterParams);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `stock-movements-${filters.from}-to-${filters.to}.csv`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (exportError) {
+      setExportError(
+        exportError.message || "Unable to export stock movements.",
+      );
+    }
+  };
+
+  const movementRows = result?.content || [];
+  const sourcePermission = (movement) => {
+    if (
+      ["STOCK_TRANSFER", "STOCK_TRANSFER_CANCEL"].includes(
+        movement.referenceType,
+      )
+    ) {
+      return hasPermission(user, PERMISSIONS.TRANSFER_VIEW);
+    }
+    if (["ORDER", "RETURN"].includes(movement.referenceType)) {
+      return hasPermission(user, PERMISSIONS.ORDER_VIEW);
+    }
+    return ["STOCK_RECEIPT", "ADJUSTMENT", "OPENING_BALANCE"].includes(
+      movement.referenceType,
+    );
+  };
+
+  return (
+    <AdminLayout permission={PERMISSIONS.INVENTORY_VIEW}>
+      <div className={styles.page}>
+        <PageHeader
+          title="Stock Movements"
+          description="Review the immutable ledger for receipts, reservations, dispatches, returns, transfers and adjustments."
+        >
+          <div className={styles.headingActions}>
+            <CatalogActionButton action="back" href="/inventory" />
+            {canExport && (
+              <CatalogActionButton action="download" onClick={exportCsv} />
+            )}
+          </div>
+        </PageHeader>
+        {exportError && <div className={styles.rangeError}>{exportError}</div>}
+
+        <Summary loading={summaryLoading} summary={summary} />
+        {summaryError && (
+          <div className={styles.inlineError}>
+            <ErrorState message={summaryError} />
+            <CatalogActionButton
+              action="reset"
+              label="Retry summary"
+              onClick={() => setSummaryRetry((value) => value + 1)}
+            />
+          </div>
+        )}
+
+        <section className={styles.panel}>
+          <div className={styles.filters}>
+            <div className={styles.field}>
+              <MovementAutocomplete
+                label="Product / SKU / ID"
+                noOptionsText={
+                  productInput.length < 2
+                    ? "Type at least two characters or an ID"
+                    : "No matching products"
+                }
+                onChange={selectProduct}
+                onInputChange={(_, value, reason) => {
+                  if (reason === "input") {
+                    setProductInput(value);
+                    if (
+                      value.trim().length < 2 &&
+                      !/^\d+$/.test(value.trim())
+                    ) {
+                      setProductOptions([]);
+                    }
+                    if (productValue) {
+                      setProductValue(null);
+                      changeFilters({ productId: "" });
+                    }
+                  }
+                }}
+                options={productOptions}
+                loading={productLoading}
+                product
+                value={productValue}
+                inputValue={productInput}
+                placeholder="Search product name, SKU or ID"
+              />
+            </div>
+
+            <div className={styles.field}>
+              <label htmlFor="movement-from">From Date</label>
+              <input
+                className={styles.select}
+                id="movement-from"
+                max={dateDraft.to}
+                onChange={(event) => changeDate("from", event.target.value)}
+                type="date"
+                value={dateDraft.from}
+              />
+              <div className={styles.presets}>
+                <button
+                  className={styles.preset}
+                  onClick={() => choosePreset(0, 7)}
+                  type="button"
+                >
+                  7 days
+                </button>
+                <button
+                  className={styles.preset}
+                  onClick={() => choosePreset(1)}
+                  type="button"
+                >
+                  1 month
+                </button>
+                <button
+                  className={styles.preset}
+                  onClick={() => choosePreset(3)}
+                  type="button"
+                >
+                  3 months
+                </button>
+              </div>
+            </div>
+
+            <div className={styles.field}>
+              <label htmlFor="movement-to">To Date</label>
+              <input
+                className={styles.select}
+                id="movement-to"
+                max={localDate(new Date())}
+                min={dateDraft.from}
+                onChange={(event) => changeDate("to", event.target.value)}
+                type="date"
+                value={dateDraft.to}
+              />
+              <div aria-live="polite" className={styles.rangeError}>
+                {dateError}
+              </div>
+            </div>
+
+            <div className={styles.field}>
+              <label htmlFor="movement-warehouse">Warehouse</label>
+              <select
+                className={styles.select}
+                id="movement-warehouse"
+                onChange={(event) =>
+                  changeFilters({ warehouseId: event.target.value })
+                }
+                value={filters.warehouseId}
+              >
+                <option value="">All warehouses</option>
+                {options.warehouses.map((warehouse) => (
+                  <option key={warehouse.id} value={warehouse.id}>
+                    {warehouse.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className={styles.field}>
+              <label htmlFor="movement-type">Movement type</label>
+              <select
+                className={styles.select}
+                id="movement-type"
+                onChange={(event) =>
+                  changeFilters({ type: event.target.value })
+                }
+                value={filters.type}
+              >
+                <option value="">All movement types</option>
+                {options.movementTypes.map((type) => (
+                  <option key={type} value={type}>
+                    {type.replaceAll("_", " ")}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className={`${styles.field} ${styles.wide}`}>
+              <MovementAutocomplete
+                label="Performed by"
+                noOptionsText="No matching users"
+                onChange={(_, option) => {
+                  setUserValue(option);
+                  setUserInput(option?.fullName || "");
+                  changeFilters({ userId: option ? String(option.id) : "" });
+                }}
+                onInputChange={(_, value, reason) => {
+                  if (reason === "input") {
+                    setUserInput(value);
+                    if (userValue) {
+                      setUserValue(null);
+                      changeFilters({ userId: "" });
+                    }
+                  }
+                  if (reason === "clear") {
+                    setUserValue(null);
+                    setUserInput("");
+                    changeFilters({ userId: "" });
+                  }
+                }}
+                onOpen={() => openUsers(false)}
+                onLoadMore={() => openUsers(true)}
+                options={userOptions}
+                loading={userLoading || userLoadingMore}
+                value={userValue}
+                inputValue={userInput}
+                placeholder="All users · search by name or username"
+              />
+              {userLoadingMore && (
+                <span className={styles.muted}>Loading more users…</span>
+              )}
+              {userLookupError && (
+                <span className={styles.rangeError}>{userLookupError}</span>
+              )}
+            </div>
+
+            <div className={styles.filterActions}>
+              <span className={styles.muted}>
+                Date range is limited to three calendar months per request.
+              </span>
+              <div className={styles.buttons}>
+                <CatalogActionButton action="reset" onClick={resetFilters} />
+                <CatalogActionButton
+                  action="search"
+                  disabled={Boolean(
+                    validateRange(dateDraft.from, dateDraft.to),
+                  )}
+                  onClick={applyFilters}
+                />
+              </div>
+            </div>
+          </div>
+
+          {error ? (
+            <div className={styles.inlineError}>
+              <ErrorState message={error} />
+              <CatalogActionButton
+                action="reset"
+                label="Retry"
+                onClick={() => setListRetry((value) => value + 1)}
+              />
+            </div>
+          ) : (
+            <>
+              <div aria-busy={loading} className={styles.tableWrap}>
+                <table className={styles.table}>
+                  <thead>
+                    <tr>
+                      <th>Date / time</th>
+                      <th>Product / SKU</th>
+                      <th>Warehouse</th>
+                      <th>Movement</th>
+                      <th>Quantity</th>
+                      <th>Physical before → after</th>
+                      <th>Available change</th>
+                      <th>Reference</th>
+                      <th>Performed by</th>
+                      <th>Received by</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {loading
+                      ? Array.from({ length: 6 }, (_, index) => (
+                          <tr key={index}>
+                            {Array.from({ length: 11 }, (_, cell) => (
+                              <td key={cell}>
+                                <Skeleton animation="wave" width="78%" />
+                              </td>
+                            ))}
+                          </tr>
+                        ))
+                      : movementRows.map((movement) => (
+                          <tr key={movement.id}>
+                            <td>{movementDate(movement.date)}</td>
+                            <td>
+                              <strong className={styles.productName}>
+                                {movement.product}
+                              </strong>
+                              <small className={styles.muted}>
+                                SKU {movement.sku} · ID {movement.productId}
+                              </small>
+                            </td>
+                            <td>{movement.warehouse}</td>
+                            <td>
+                              <span className={styles.movementType}>
+                                {movement.type.replaceAll("_", " ")}
+                              </span>
+                            </td>
+                            <td>
+                              <Delta value={movement.quantity} />
+                            </td>
+                            <td>
+                              <Balance
+                                before={movement.physicalBefore}
+                                after={movement.physicalAfter}
+                              />
+                            </td>
+                            <td>
+                              <Delta
+                                value={
+                                  movement.availableBefore == null ||
+                                  movement.availableAfter == null
+                                    ? null
+                                    : movement.availableAfter -
+                                      movement.availableBefore
+                                }
+                              />
+                            </td>
+                            <td>{movement.reference || "—"}</td>
+                            <td>{movement.performedBy || "System"}</td>
+                            <td>{movement.receivedBy || "—"}</td>
+                            <td>
+                              <CatalogActionButton
+                                action="view"
+                                onClick={() => openDetails(movement.id)}
+                              />
+                            </td>
+                          </tr>
+                        ))}
+                    {!loading && !error && movementRows.length === 0 && (
+                      <tr>
+                        <td className={styles.empty} colSpan={11}>
+                          No stock movements found for these filters.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className={styles.mobileList}>
+                {loading &&
+                  Array.from({ length: 4 }, (_, index) => (
+                    <div className={styles.mobileCard} key={index}>
+                      <Skeleton animation="wave" height={90} />
+                    </div>
+                  ))}
+                {!loading &&
+                  movementRows.map((movement) => (
+                    <article className={styles.mobileCard} key={movement.id}>
+                      <div className={styles.mobileCardHeader}>
+                        <div>
+                          <strong>{movement.product}</strong>
+                          <small className={styles.muted}>
+                            SKU {movement.sku} ·{" "}
+                            {movement.type.replaceAll("_", " ")}
+                          </small>
+                        </div>
+                        <Delta value={movement.quantity} />
+                      </div>
+                      <dl className={styles.mobileData}>
+                        <div>
+                          <dt>Date</dt>
+                          <dd>{movementDate(movement.date)}</dd>
+                        </div>
+                        <div>
+                          <dt>Warehouse</dt>
+                          <dd>{movement.warehouse}</dd>
+                        </div>
+                        <div>
+                          <dt>Physical before / after</dt>
+                          <dd>
+                            <Balance
+                              before={movement.physicalBefore}
+                              after={movement.physicalAfter}
+                            />
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>Available change</dt>
+                          <dd>
+                            <Delta
+                              value={
+                                movement.availableBefore == null ||
+                                movement.availableAfter == null
+                                  ? null
+                                  : movement.availableAfter -
+                                    movement.availableBefore
+                              }
+                            />
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>Reference</dt>
+                          <dd>{movement.reference || "—"}</dd>
+                        </div>
+                        <div>
+                          <dt>Performed by</dt>
+                          <dd>{movement.performedBy || "System"}</dd>
+                        </div>
+                        <div>
+                          <dt>Received by</dt>
+                          <dd>{movement.receivedBy || "—"}</dd>
+                        </div>
+                      </dl>
+                      <CatalogActionButton
+                        action="view"
+                        onClick={() => openDetails(movement.id)}
+                      />
+                    </article>
+                  ))}
+                {!loading && movementRows.length === 0 && (
+                  <div className={styles.empty}>
+                    No stock movements found for these filters.
+                  </div>
+                )}
+              </div>
+              {result && (
+                <CatalogPagination
+                  count={result.totalElements}
+                  onPageChange={(_, nextPage) => setPage(nextPage)}
+                  onRowsPerPageChange={(event) => {
+                    setPageSize(Number(event.target.value));
+                    setPage(0);
+                  }}
+                  page={page}
+                  rowsPerPage={pageSize}
+                />
+              )}
+            </>
+          )}
+        </section>
+      </div>
+
+      <Dialog
+        fullWidth
+        maxWidth="sm"
+        onClose={() => setDetails(null)}
+        open={Boolean(details)}
+      >
+        <DialogTitle>Stock movement details</DialogTitle>
+        <DialogContent dividers>
+          {detailsLoading ? (
+            <div className={styles.dialogGrid}>
+              {Array.from({ length: 8 }, (_, index) => (
+                <Skeleton height={44} key={index} />
+              ))}
+            </div>
+          ) : detailsError ? (
+            <div>
+              <ErrorState message={detailsError} />
+              <CatalogActionButton
+                action="reset"
+                label="Retry"
+                onClick={() => details?.id && openDetails(details.id)}
+              />
+            </div>
+          ) : details?.movement ? (
+            <div className={styles.dialogGrid}>
+              {[
+                ["Movement ID", details.movement.id],
+                ["Transaction date", movementDate(details.movement.date)],
+                ["Product ID", details.movement.productId],
+                ["Product", details.movement.product],
+                ["SKU", details.movement.sku],
+                ["Warehouse", details.movement.warehouse],
+                ["Movement type", details.movement.type],
+                ["Quantity", signed(details.movement.quantity)],
+                ["Reference", details.movement.reference],
+                ["Reference type", details.movement.referenceType],
+                ["Performed by", details.movement.performedBy || "System"],
+                ["Received by", details.movement.receivedBy || "Unavailable"],
+                ["Notes", details.movement.notes || "Unavailable"],
+              ].map(([label, value]) => (
+                <div className={styles.detailItem} key={label}>
+                  <small>{label}</small>
+                  <strong>{value ?? "Unavailable"}</strong>
+                </div>
+              ))}
+              <div
+                className={styles.dialogActions}
+                style={{ gridColumn: "1 / -1" }}
+              >
+                {sourcePermission(details.movement) && (
+                  <CatalogActionButton
+                    action="external"
+                    onClick={() => updateUrlAndNavigate(details.movement)}
+                  />
+                )}
+              </div>
+            </div>
+          ) : null}
+        </DialogContent>
+        <DialogActions>
+          <CatalogActionButton
+            action="back"
+            label="Close"
+            onClick={() => setDetails(null)}
+          />
+        </DialogActions>
+      </Dialog>
+    </AdminLayout>
+  );
+}

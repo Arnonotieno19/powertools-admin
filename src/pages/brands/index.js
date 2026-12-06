@@ -1,2 +1,4 @@
-import CatalogManager from "@/components/products/CatalogManager";
-export default function BrandsPage(){ return <CatalogManager type="brand"/>; }
+import BrandManager from "@/components/brands/BrandManager";
+export default function BrandsPage() {
+  return <BrandManager />;
+}
