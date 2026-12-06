@@ -8,6 +8,7 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  MenuItem,
   Skeleton,
   TextField,
 } from "@mui/material";
@@ -112,29 +113,32 @@ function MovementAutocomplete({
       onInputChange={onInputChange}
       onOpen={onOpen}
       options={options}
-      renderInput={(params) => (
-        <TextField
-          {...params}
-          fullWidth
-          label={label}
-          placeholder={placeholder}
-          size="small"
-          slotProps={{
-            ...params.slotProps,
-            input: {
-              ...params.slotProps.input,
-              endAdornment: (
-              <>
-                {loading ? (
-                  <CircularProgress color="inherit" size={17} />
-                ) : null}
-                {params.slotProps.input.endAdornment}
-              </>
-              ),
-            },
-          }}
-        />
-      )}
+      renderInput={(params) => {
+        const inputSlot = params.slotProps?.input || {};
+        return (
+          <TextField
+            {...params}
+            fullWidth
+            label={label}
+            placeholder={placeholder}
+            size="small"
+            slotProps={{
+              ...params.slotProps,
+              input: {
+                ...inputSlot,
+                endAdornment: (
+                  <>
+                    {loading ? (
+                      <CircularProgress color="inherit" size={17} />
+                    ) : null}
+                    {inputSlot.endAdornment}
+                  </>
+                ),
+              },
+            }}
+          />
+        );
+      }}
       renderOption={(props, option) => {
         const { key, ...optionProps } = props;
         return (
@@ -194,7 +198,7 @@ function MovementAutocomplete({
   );
 }
 
-function Summary({ summary, loading }) {
+function Summary({ summary, loading, error, onRetry }) {
   const items = [
     ["Total movements", summary?.totalMovements],
     ["Physical units received / added", summary?.physicalUnitsIn],
@@ -209,10 +213,20 @@ function Summary({ summary, loading }) {
           {loading ? (
             <Skeleton animation="wave" height={30} width="42%" />
           ) : (
-            <strong className={styles.summaryValue}>{value ?? 0}</strong>
+            <strong className={styles.summaryValue}>
+              {error || value == null ? "—" : value}
+            </strong>
           )}
         </div>
       ))}
+      {!loading && error ? (
+        <div className={styles.summaryFailure} role="status">
+          <span>Summary unavailable. The movement list is still available.</span>
+          <button className={styles.summaryRetry} onClick={onRetry} type="button">
+            ↻ Retry
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -745,185 +759,192 @@ export default function Movements() {
         </PageHeader>
         {exportError && <div className={styles.rangeError}>{exportError}</div>}
 
-        <Summary loading={summaryLoading} summary={summary} />
-        {summaryError && (
-          <div className={styles.inlineError}>
-            <ErrorState message={summaryError} />
-            <CatalogActionButton
-              action="reset"
-              label="Retry summary"
-              onClick={() => setSummaryRetry((value) => value + 1)}
-            />
-          </div>
-        )}
+        <Summary
+          error={summaryError}
+          loading={summaryLoading}
+          onRetry={() => setSummaryRetry((value) => value + 1)}
+          summary={summary}
+        />
 
         <section className={styles.panel}>
           <div className={styles.filters}>
-            <div className={styles.field}>
-              <MovementAutocomplete
-                label="Product / SKU / ID"
-                noOptionsText={
-                  productInput.length < 2
-                    ? "Type at least two characters or an ID"
-                    : "No matching products"
-                }
-                onChange={selectProduct}
-                onInputChange={(_, value, reason) => {
-                  if (reason === "input") {
-                    setProductInput(value);
-                    if (
-                      value.trim().length < 2 &&
-                      !/^\d+$/.test(value.trim())
-                    ) {
-                      setProductOptions([]);
-                    }
-                    if (productValue) {
-                      setProductValue(null);
-                      changeFilters({ productId: "" });
-                    }
+            <div className={styles.filterRowPrimary}>
+              <div className={styles.field}>
+                <MovementAutocomplete
+                  label="Product / SKU / ID"
+                  noOptionsText={
+                    productInput.length < 2
+                      ? "Type at least two characters or an ID"
+                      : "No matching products"
                   }
-                }}
-                options={productOptions}
-                loading={productLoading}
-                product
-                value={productValue}
-                inputValue={productInput}
-                placeholder="Search product name, SKU or ID"
-              />
-            </div>
+                  onChange={selectProduct}
+                  onInputChange={(_, value, reason) => {
+                    if (reason === "input") {
+                      setProductInput(value);
+                      if (
+                        value.trim().length < 2 &&
+                        !/^\d+$/.test(value.trim())
+                      ) {
+                        setProductOptions([]);
+                      }
+                      if (productValue) {
+                        setProductValue(null);
+                        changeFilters({ productId: "" });
+                      }
+                    }
+                  }}
+                  options={productOptions}
+                  loading={productLoading}
+                  product
+                  value={productValue}
+                  inputValue={productInput}
+                  placeholder="Search product name, SKU or ID"
+                />
+              </div>
 
-            <div className={styles.field}>
-              <label htmlFor="movement-from">From Date</label>
-              <input
-                className={styles.select}
-                id="movement-from"
-                max={dateDraft.to}
-                onChange={(event) => changeDate("from", event.target.value)}
-                type="date"
-                value={dateDraft.from}
-              />
-              <div className={styles.presets}>
-                <button
-                  className={styles.preset}
-                  onClick={() => choosePreset(0, 7)}
-                  type="button"
-                >
-                  7 days
-                </button>
-                <button
-                  className={styles.preset}
-                  onClick={() => choosePreset(1)}
-                  type="button"
-                >
-                  1 month
-                </button>
-                <button
-                  className={styles.preset}
-                  onClick={() => choosePreset(3)}
-                  type="button"
-                >
-                  3 months
-                </button>
+              <div className={styles.field}>
+                <TextField
+                  fullWidth
+                  id="movement-from"
+                  label="From Date"
+                  max={dateDraft.to}
+                  onChange={(event) => changeDate("from", event.target.value)}
+                  size="small"
+                  type="date"
+                  slotProps={{ inputLabel: { shrink: true } }}
+                  value={dateDraft.from}
+                />
+              </div>
+
+              <div className={styles.field}>
+                <TextField
+                  fullWidth
+                  id="movement-to"
+                  label="To Date"
+                  max={localDate(new Date())}
+                  min={dateDraft.from}
+                  onChange={(event) => changeDate("to", event.target.value)}
+                  size="small"
+                  type="date"
+                  slotProps={{ inputLabel: { shrink: true } }}
+                  value={dateDraft.to}
+                />
               </div>
             </div>
 
-            <div className={styles.field}>
-              <label htmlFor="movement-to">To Date</label>
-              <input
-                className={styles.select}
-                id="movement-to"
-                max={localDate(new Date())}
-                min={dateDraft.from}
-                onChange={(event) => changeDate("to", event.target.value)}
-                type="date"
-                value={dateDraft.to}
-              />
-              <div aria-live="polite" className={styles.rangeError}>
-                {dateError}
+            <div className={styles.filterRowSecondary}>
+              <div className={styles.field}>
+                <TextField
+                  fullWidth
+                  id="movement-warehouse"
+                  label="Warehouse"
+                  onChange={(event) =>
+                    changeFilters({ warehouseId: event.target.value })
+                  }
+                  select
+                  size="small"
+                  value={filters.warehouseId}
+                >
+                  <MenuItem value="">All warehouses</MenuItem>
+                  {options.warehouses.map((warehouse) => (
+                    <MenuItem key={warehouse.id} value={warehouse.id}>
+                      {warehouse.name}
+                    </MenuItem>
+                  ))}
+                </TextField>
               </div>
-            </div>
 
-            <div className={styles.field}>
-              <label htmlFor="movement-warehouse">Warehouse</label>
-              <select
-                className={styles.select}
-                id="movement-warehouse"
-                onChange={(event) =>
-                  changeFilters({ warehouseId: event.target.value })
-                }
-                value={filters.warehouseId}
-              >
-                <option value="">All warehouses</option>
-                {options.warehouses.map((warehouse) => (
-                  <option key={warehouse.id} value={warehouse.id}>
-                    {warehouse.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+              <div className={styles.field}>
+                <TextField
+                  fullWidth
+                  id="movement-type"
+                  label="Movement Type"
+                  onChange={(event) =>
+                    changeFilters({ type: event.target.value })
+                  }
+                  select
+                  size="small"
+                  value={filters.type}
+                >
+                  <MenuItem value="">All movement types</MenuItem>
+                  {options.movementTypes.map((type) => (
+                    <MenuItem key={type} value={type}>
+                      {type.replaceAll("_", " ")}
+                    </MenuItem>
+                  ))}
+                </TextField>
+              </div>
 
-            <div className={styles.field}>
-              <label htmlFor="movement-type">Movement type</label>
-              <select
-                className={styles.select}
-                id="movement-type"
-                onChange={(event) =>
-                  changeFilters({ type: event.target.value })
-                }
-                value={filters.type}
-              >
-                <option value="">All movement types</option>
-                {options.movementTypes.map((type) => (
-                  <option key={type} value={type}>
-                    {type.replaceAll("_", " ")}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className={`${styles.field} ${styles.wide}`}>
-              <MovementAutocomplete
-                label="Performed by"
-                noOptionsText="No matching users"
-                onChange={(_, option) => {
-                  setUserValue(option);
-                  setUserInput(option?.fullName || "");
-                  changeFilters({ userId: option ? String(option.id) : "" });
-                }}
-                onInputChange={(_, value, reason) => {
-                  if (reason === "input") {
-                    setUserInput(value);
-                    if (userValue) {
+              <div className={styles.field}>
+                <MovementAutocomplete
+                  label="Performed by"
+                  noOptionsText="No matching users"
+                  onChange={(_, option) => {
+                    setUserValue(option);
+                    setUserInput(option?.fullName || "");
+                    changeFilters({ userId: option ? String(option.id) : "" });
+                  }}
+                  onInputChange={(_, value, reason) => {
+                    if (reason === "input") {
+                      setUserInput(value);
+                      if (userValue) {
+                        setUserValue(null);
+                        changeFilters({ userId: "" });
+                      }
+                    }
+                    if (reason === "clear") {
                       setUserValue(null);
+                      setUserInput("");
                       changeFilters({ userId: "" });
                     }
-                  }
-                  if (reason === "clear") {
-                    setUserValue(null);
-                    setUserInput("");
-                    changeFilters({ userId: "" });
-                  }
-                }}
-                onOpen={() => openUsers(false)}
-                onLoadMore={() => openUsers(true)}
-                options={userOptions}
-                loading={userLoading || userLoadingMore}
-                value={userValue}
-                inputValue={userInput}
-                placeholder="All users · search by name or username"
-              />
-              {userLoadingMore && (
-                <span className={styles.muted}>Loading more users…</span>
-              )}
-              {userLookupError && (
-                <span className={styles.rangeError}>{userLookupError}</span>
-              )}
+                  }}
+                  onOpen={() => openUsers(false)}
+                  onLoadMore={() => openUsers(true)}
+                  options={userOptions}
+                  loading={userLoading || userLoadingMore}
+                  value={userValue}
+                  inputValue={userInput}
+                  placeholder="All users · search by name or username"
+                />
+                {userLoadingMore && (
+                  <span className={styles.muted}>Loading more users…</span>
+                )}
+                {userLookupError && (
+                  <span className={styles.rangeError}>{userLookupError}</span>
+                )}
+              </div>
             </div>
 
             <div className={styles.filterActions}>
-              <span className={styles.muted}>
-                Date range is limited to three calendar months per request.
-              </span>
+              <div className={styles.presetGroup}>
+                <div className={styles.presets}>
+                  <button
+                    className={styles.preset}
+                    onClick={() => choosePreset(0, 7)}
+                    type="button"
+                  >
+                    7 days
+                  </button>
+                  <button
+                    className={styles.preset}
+                    onClick={() => choosePreset(1)}
+                    type="button"
+                  >
+                    1 month
+                  </button>
+                  <button
+                    className={styles.preset}
+                    onClick={() => choosePreset(3)}
+                    type="button"
+                  >
+                    3 months
+                  </button>
+                </div>
+                <span className={styles.muted}>Maximum range: three calendar months.</span>
+                <span aria-live="polite" className={styles.rangeError}>
+                  {dateError}
+                </span>
+              </div>
               <div className={styles.buttons}>
                 <CatalogActionButton action="reset" onClick={resetFilters} />
                 <CatalogActionButton

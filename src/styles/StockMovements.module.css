@@ -16,6 +16,27 @@
   margin: 18px 0;
 }
 
+.summaryFailure {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: -4px;
+  color: #8f3035;
+  font-size: 12px;
+}
+
+.summaryRetry {
+  border: 0;
+  padding: 3px 5px;
+  background: transparent;
+  color: #245fbd;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
 .summaryCard {
   min-height: 94px;
   padding: 15px 16px;
@@ -121,38 +142,27 @@
 
 .filters {
   display: grid;
-  grid-template-columns: minmax(260px, 2fr) repeat(3, minmax(145px, 1fr));
   gap: 12px;
   padding: 16px;
   border-bottom: 1px solid #e3e7eb;
 }
 
+.filterRowPrimary {
+  display: grid;
+  grid-template-columns: minmax(280px, 1.6fr) repeat(2, minmax(170px, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.filterRowSecondary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(170px, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
 .field {
   min-width: 0;
-}
-
-.field label {
-  display: block;
-  margin-bottom: 6px;
-  color: #475569;
-  font-size: 12px;
-  font-weight: 650;
-}
-
-.dateField input,
-.select {
-  width: 100%;
-  min-height: 42px;
-  border: 1px solid #cfd6df;
-  border-radius: 4px;
-  background: #fff;
-  padding: 8px 10px;
-  color: #202a36;
-  font: inherit;
-}
-
-.wide {
-  grid-column: span 2;
 }
 
 .presets {
@@ -181,11 +191,20 @@
 }
 
 .filterActions {
-  grid-column: 1 / -1;
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 2px;
+}
+
+.presetGroup {
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
 }
 
 .rangeError {
@@ -193,6 +212,10 @@
   margin-top: 5px;
   color: #b42318;
   font-size: 12px;
+}
+
+.rangeError:empty {
+  display: none;
 }
 
 .buttons {
@@ -381,8 +404,12 @@
 }
 
 @media (max-width: 1100px) {
-  .filters {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .filterRowPrimary {
+    grid-template-columns: minmax(0, 1.4fr) repeat(2, minmax(145px, 1fr));
+  }
+
+  .filterRowSecondary {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .summaryGrid {
@@ -396,18 +423,26 @@
 
 @media (max-width: 760px) {
   .filters {
-    grid-template-columns: minmax(0, 1fr);
     padding: 12px;
   }
 
-  .wide,
-  .filterActions {
-    grid-column: auto;
+  .filterRowPrimary,
+  .filterRowSecondary {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .filterActions {
-    align-items: stretch;
     flex-direction: column;
+    align-items: stretch;
+  }
+
+  .presetGroup {
+    align-items: flex-start;
+  }
+
+  .presetGroup .muted,
+  .presetGroup .rangeError {
+    flex-basis: 100%;
   }
 
   .buttons {
