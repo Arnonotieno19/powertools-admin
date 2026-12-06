@@ -119,16 +119,19 @@ function MovementAutocomplete({
           label={label}
           placeholder={placeholder}
           size="small"
-          InputProps={{
-            ...params.InputProps,
-            endAdornment: (
+          slotProps={{
+            ...params.slotProps,
+            input: {
+              ...params.slotProps.input,
+              endAdornment: (
               <>
                 {loading ? (
                   <CircularProgress color="inherit" size={17} />
                 ) : null}
-                {params.InputProps.endAdornment}
+                {params.slotProps.input.endAdornment}
               </>
-            ),
+              ),
+            },
           }}
         />
       )}

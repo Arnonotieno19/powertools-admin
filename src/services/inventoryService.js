@@ -14,6 +14,19 @@ const paginate = (rows, page = 0, size = 10) => ({
   totalPages: Math.max(1, Math.ceil(rows.length / size)),
 });
 export const inventoryService = {
+  getAdjustmentInventory(params = {}, options = {}) {
+    return api.get(`/inventory/adjustments/list?${new URLSearchParams(params)}`, options).then((page) => ({
+      ...page,
+      content: (page.content || []).map((row) => ({ ...row.inventory, adjustmentCount: row.adjustmentCount, lastAdjustmentType: row.lastAdjustmentType, lastAdjustmentAt: row.lastAdjustmentAt })),
+    }));
+  },
+  getAdjustmentSummary(params = {}, options = {}) {
+    return api.get(`/inventory/adjustments/summary?${new URLSearchParams(params)}`, options);
+  },
+  getInventoryBalance(variantId, warehouseId, options = {}) {
+    const params = new URLSearchParams({ search: String(variantId), warehouse: String(warehouseId), page: "0", size: "100" });
+    return api.get(`/inventory/adjustments/list?${params}`, options).then((page) => ({ ...page, content: (page.content || []).map((row) => row.inventory) }));
+  },
   getInventory(params = {}) {
     if (!useMocks) return api.get(`/inventory?${new URLSearchParams(params)}`);
     const {

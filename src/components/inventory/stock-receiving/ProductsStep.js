@@ -134,7 +134,7 @@ export default function ProductsStep({
             <span className={styles.lookupStock}>{option.currentStock} at warehouse</span>
           </div>
         </li>}
-        renderInput={(params) => <TextField {...params} size="small" label="Find existing product" placeholder={purchaseOrder ? "Items are limited to the selected purchase order" : "Search product name, SKU, ID or brand"} inputProps={{ ...params.inputProps, "aria-label": "Search existing products" }} InputProps={{ ...params.InputProps, endAdornment: <>{loading ? <CircularProgress size={17} /> : null}{params.InputProps.endAdornment}</> }} />}
+        renderInput={(params) => <TextField {...params} size="small" label="Find existing product" placeholder={purchaseOrder ? "Items are limited to the selected purchase order" : "Search product name, SKU, ID or brand"} slotProps={{ ...params.slotProps, htmlInput: { ...params.slotProps.htmlInput, "aria-label": "Search existing products" }, input: { ...params.slotProps.input, endAdornment: <>{loading ? <CircularProgress size={17} /> : null}{params.slotProps.input.endAdornment}</> } }} />}
       />
       {!purchaseOrder && <CatalogActionButton action="create" label="New Product" permission="PRODUCT_CREATE" onClick={openNewProduct} />}
     </div>
