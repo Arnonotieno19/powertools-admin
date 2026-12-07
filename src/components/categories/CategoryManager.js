@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/router";
 import AdminLayout from "@/components/layout/AdminLayout";
 import PageHeader from "@/components/common/PageHeader";
 import CatalogActionButton from "@/components/catalog/CatalogActionButton";
@@ -106,7 +107,7 @@ function CategoryDialog({
           active: Boolean(category.active),
           imageUrl: category.imageUrl || "",
         }
-      : { ...emptyForm, active: canEnable },
+      : { ...emptyForm, sortOrder: parents.filter((item) => !item.parentId).length + 1, active: canEnable },
   );
   const [file, setFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState(() => category?.imageUrl || "");
@@ -114,6 +115,12 @@ function CategoryDialog({
   const [removeCurrentImage, setRemoveCurrentImage] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [subcategories, setSubcategories] = useState([]);
+  const siblingCategories = parents.filter((item) =>
+    (form.parentId ? Number(form.parentId) : null) === (item.parentId || null) && item.id !== category?.id,
+  );
+  const orderCount = siblingCategories.length + (mode === "create" ? 1 : 0);
+  const moveOccupant = siblingCategories.find((item) => item.sortOrder === Number(form.sortOrder));
 
   useEffect(() => {
     const onKey = (event) => {
@@ -154,6 +161,11 @@ function CategoryDialog({
       setError("Image URL must begin with http:// or https://.");
       return;
     }
+    const childNames = subcategories.map((child) => child.name.trim().toLocaleLowerCase());
+    if (childNames.some((name) => !name) || new Set(childNames).size !== childNames.length) {
+      setError("Enter a name for every subcategory and use unique names.");
+      return;
+    }
     setSaving(true);
     setError("");
     try {
@@ -172,7 +184,18 @@ function CategoryDialog({
       if (mode === "edit") {
         saved = await catalogService.updateCategory(category.id, payload);
       } else {
-        saved = await catalogService.createCategory(payload);
+        saved = subcategories.length
+          ? await catalogService.createCategoryWithSubcategories({
+              category: payload,
+              subcategories: subcategories.map((child, index) => ({
+                name: child.name.trim(),
+                description: child.description.trim(),
+                parentId: null,
+                sortOrder: index + 1,
+                active: child.active,
+              })),
+            })
+          : await catalogService.createCategory(payload);
       }
       if (file && canManageImages) {
         await catalogService.uploadCategoryImage(
@@ -238,20 +261,12 @@ function CategoryDialog({
                   value={form.name}
                 />
               </label>
-              <label className={styles.field}>
+              {mode === "edit" && category?.parentId ? <label className={styles.field}>
                 Parent category
-                <select
-                  onChange={(event) => set("parentId", event.target.value)}
-                  value={form.parentId}
-                >
-                  <option value="">Top level (no parent)</option>
-                  {parents.map((parent) => (
-                    <option key={parent.id} value={parent.id}>
-                      {parent.name}
-                    </option>
-                  ))}
+                <select onChange={(event) => set("parentId", event.target.value)} value={form.parentId}>
+                  {parents.filter((parent) => parent.id !== category.id).map((parent) => <option key={parent.id} value={parent.id}>{parent.name}</option>)}
                 </select>
-              </label>
+              </label> : null}
               <label className={`${styles.field} ${styles.wide}`}>
                 Description
                 <textarea
@@ -263,13 +278,14 @@ function CategoryDialog({
               </label>
               <label className={styles.field}>
                 Sort order
-                <input
-                  min="0"
-                  onChange={(event) => set("sortOrder", event.target.value)}
-                  type="number"
-                  value={form.sortOrder}
-                />
-                <small>Lower numbers appear first.</small>
+                <select onChange={(event) => set("sortOrder", event.target.value)} value={form.sortOrder}>
+                  {Array.from({ length: Math.max(orderCount, 1) }, (_, index) => index + 1).map((position) => {
+                    const occupant = siblingCategories.find((item) => item.sortOrder === position);
+                    return <option key={position} value={position}>{position}{occupant ? ` — ${occupant.name}` : mode === "edit" && position === category?.sortOrder ? ` — Current position` : ""}</option>;
+                  })}
+                </select>
+                <small>{mode === "edit" ? "Saving exchanges positions with the category currently at the selected position." : "New categories are placed at the selected position."}</small>
+                {mode === "edit" && Number(form.parentId || 0) === Number(category?.parentId || 0) && moveOccupant && Number(form.sortOrder) !== category?.sortOrder && <small className={styles.orderPreview}>{category.name} will move to position {form.sortOrder}, and {moveOccupant.name} will move to position {category.sortOrder}.</small>}
               </label>
               <label className={styles.activeToggle}>
                 <span>
@@ -360,6 +376,10 @@ function CategoryDialog({
                 </div>
               )}
             </div>
+            {mode === "create" && <section className={styles.subcategoryEditor}>
+              <div className={styles.subcategoryEditorHeader}><div><h3>Subcategories</h3><small>{subcategories.length} pending</small></div><button className={styles.secondaryButton} type="button" onClick={() => setSubcategories((current) => [...current, { name: "", description: "", active: canEnable }])}><Icon name="plus" /> Add subcategory</button></div>
+              {subcategories.length ? <div className={styles.subcategoryDraftList}>{subcategories.map((child, index) => <div className={styles.subcategoryDraft} key={index}><div className={styles.subcategoryDraftTitle}><b>Subcategory {index + 1}</b><button aria-label={`Remove subcategory ${index + 1}`} type="button" onClick={() => setSubcategories((current) => current.filter((_, childIndex) => childIndex !== index))}>×</button></div><label className={styles.field}>Subcategory name *<input required value={child.name} onChange={(event) => setSubcategories((current) => current.map((item, childIndex) => childIndex === index ? { ...item, name: event.target.value } : item))} /></label><label className={styles.field}>Description<textarea rows={2} value={child.description} onChange={(event) => setSubcategories((current) => current.map((item, childIndex) => childIndex === index ? { ...item, description: event.target.value } : item))} /></label><label className={styles.activeToggle}><span><b>Active</b><small>Available to the storefront.</small></span><input type="checkbox" checked={child.active} disabled={child.active ? !canDisable : !canEnable} onChange={(event) => setSubcategories((current) => current.map((item, childIndex) => childIndex === index ? { ...item, active: event.target.checked } : item))} /></label></div>)}</div> : <p className={styles.subcategoryEmpty}>No subcategories added. You can create them later.</p>}
+            </section>}
             {error && (
               <p className={styles.error} role="alert">
                 {error}
@@ -393,12 +413,9 @@ function CategoryDialog({
   );
 }
 
-function DetailsDialog({ category, onClose, onEdit }) {
+function DetailsDialog({ category, onClose, onEdit, onManageChildren }) {
   return (
-    <div
-      className={styles.overlay}
-      onMouseDown={(event) => event.target === event.currentTarget && onClose()}
-    >
+    <div className={styles.overlay}>
       <section
         aria-labelledby="category-details-title"
         aria-modal="true"
@@ -458,6 +475,10 @@ function DetailsDialog({ category, onClose, onEdit }) {
               <dd>{category.description || "—"}</dd>
             </div>
           </dl>
+          <section className={styles.modalChildren}>
+            <div className={styles.subcategoryEditorHeader}><div><h3>Subcategories ({category.children?.length || 0})</h3><small>Direct categories under this parent.</small></div>{onManageChildren && <button className={styles.secondaryButton} type="button" onClick={onManageChildren}>Manage subcategories</button>}</div>
+            {category.children?.length ? <ul>{category.children.map((child) => <li key={child.id}><b>{child.name}</b><span>{child.active ? "Active" : "Disabled"} · Order {child.sortOrder}</span></li>)}</ul> : <div className={styles.subcategoryEmpty}><b>No subcategories yet</b><br />Create subcategories to organize products under this category.</div>}
+          </section>
         </div>
         <footer className={styles.dialogFooter}>
           <button
@@ -483,6 +504,7 @@ function DetailsDialog({ category, onClose, onEdit }) {
 }
 
 export default function CategoryManager() {
+  const router = useRouter();
   const user = useAuthStore((state) => state.user);
   const [items, setItems] = useState([]);
   const [summary, setSummary] = useState(null);
@@ -493,12 +515,13 @@ export default function CategoryManager() {
   const [notice, setNotice] = useState("");
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
-  const [hierarchy, setHierarchy] = useState("all");
+  const [hierarchy, setHierarchy] = useState("top");
   const [page, setPage] = useState(0);
   const [size, setSize] = usePageSizePreference("categoryRowsPerPage", 10);
   const [dialog, setDialog] = useState(null);
   const [pending, setPending] = useState(null);
   const [working, setWorking] = useState(false);
+  const editQueryHandled = useRef("");
 
   const permissions = useMemo(
     () =>
@@ -534,6 +557,13 @@ export default function CategoryManager() {
     return () => window.clearTimeout(timer);
   }, [load]);
 
+  useEffect(() => {
+    const id = router.query.edit;
+    if (!router.isReady || !id || editQueryHandled.current === String(id)) return;
+    editQueryHandled.current = String(id);
+    catalogService.getCategory(id).then((category) => openEditor("edit", category)).catch((requestError) => setNotice(requestError.message || "Unable to load category for editing."));
+  }, [router.isReady, router.query.edit]);
+
   async function openEditor(mode, category = null) {
     try {
       const choices = await catalogService.getCategoryParents(
@@ -551,7 +581,13 @@ export default function CategoryManager() {
   async function saved(message) {
     setDialog(null);
     setNotice(message);
+    if (router.query.edit) await router.replace("/categories", undefined, { shallow: true });
     await load();
+  }
+
+  function closeEditor() {
+    setDialog(null);
+    if (router.query.edit) router.replace("/categories", undefined, { shallow: true });
   }
 
   async function confirmAction() {
@@ -638,7 +674,7 @@ export default function CategoryManager() {
         <section className={styles.panel}>
           <header className={styles.panelHeader}>
             <div>
-              <h2>All categories</h2>
+              <h2>{hierarchy === "top" ? "Top-level categories" : hierarchy === "child" ? "Subcategories" : "All categories"}</h2>
               <p>Organize and maintain your product catalogue.</p>
             </div>
             <span>{pageData?.totalElements ?? "—"} categories</span>
@@ -676,7 +712,7 @@ export default function CategoryManager() {
               }}
               value={hierarchy}
             >
-              <option value="all">All levels</option>
+              <option value="all">All categories</option>
               <option value="top">Top-level categories</option>
               <option value="child">Subcategories</option>
             </select>
@@ -685,7 +721,7 @@ export default function CategoryManager() {
               onClick={() => {
                 setSearch("");
                 setStatus("all");
-                setHierarchy("all");
+                setHierarchy("top");
                 setPage(0);
               }}
               type="button"
@@ -723,8 +759,19 @@ export default function CategoryManager() {
                       </tr>
                     ))
                   : items.map((category) => (
-                      <tr key={category.id}>
-                        <td>
+                      <tr
+                        key={category.id}
+                        className={styles.clickableRow}
+                        tabIndex={0}
+                        onClick={() => router.push(`/categories/${category.id}`)}
+                        onKeyDown={(event) => {
+                          if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
+                            event.preventDefault();
+                            router.push(`/categories/${category.id}`);
+                          }
+                        }}
+                      >
+                        <td onClick={(event) => event.stopPropagation()}>
                           <div className={styles.categoryCell}>
                             {category.imageUrl ? (
                               <img
@@ -771,11 +818,13 @@ export default function CategoryManager() {
                               type="view"
                               onClick={async () => {
                                 try {
+                                  const [details, subcategoryPage] = await Promise.all([
+                                    catalogService.getCategory(category.id),
+                                    catalogService.getCategoryPage({ hierarchy: "child", parentId: category.id, page: 0, size: 100 }),
+                                  ]);
                                   setDialog({
                                     mode: "view",
-                                    category: await catalogService.getCategory(
-                                      category.id,
-                                    ),
+                                    category: { ...details, children: subcategoryPage?.content || [] },
                                   });
                                 } catch (requestError) {
                                   setNotice(requestError.message);
@@ -859,6 +908,7 @@ export default function CategoryManager() {
                       </span>
                     </div>
                     <p>{category.description || "No description"}</p>
+                    <button className={styles.secondaryButton} type="button" onClick={() => router.push(`/categories/${category.id}`)}>Open category details</button>
                     <div className={styles.mobileCardFoot}>
                       <span>Sort: {category.sortOrder}</span>
                       <div className={styles.actions}>
@@ -866,10 +916,11 @@ export default function CategoryManager() {
                           label="View category"
                           type="view"
                           onClick={async () => {
-                            const data = await catalogService.getCategory(
-                              category.id,
-                            );
-                            setDialog({ mode: "view", category: data });
+                            const [data, subcategoryPage] = await Promise.all([
+                              catalogService.getCategory(category.id),
+                              catalogService.getCategoryPage({ hierarchy: "child", parentId: category.id, page: 0, size: 100 }),
+                            ]);
+                            setDialog({ mode: "view", category: { ...data, children: subcategoryPage?.content || [] } });
                           }}
                         />
                         {permissions.CATEGORY_UPDATE && (
@@ -930,7 +981,8 @@ export default function CategoryManager() {
             canDisable={permissions.CATEGORY_DISABLE}
             category={dialog.category}
             mode={dialog.mode}
-            onClose={() => setDialog(null)}
+            onClose={closeEditor}
+            onManageChildren={() => { const id = dialog.category.id; setDialog(null); router.push(`/categories/${id}`); }}
             onSave={saved}
             parents={parents}
           />

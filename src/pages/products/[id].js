@@ -17,12 +17,20 @@ export default function ProductDetail() {
   const router = useRouter();
   const [product, setProduct] = useState(null);
   const [options, setOptions] = useState({ brands: [], categories: [] });
+  const [optionsLoading, setOptionsLoading] = useState(true);
+  const [optionsError, setOptionsError] = useState("");
+  const [optionsRetry, setOptionsRetry] = useState(0);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const editing = router.query.edit === "1";
   useEffect(() => {
-    productService.getProductOptions().then(setOptions);
-  }, []);
+    let active = true;
+    productService.getProductOptions()
+      .then((result) => { if (active) setOptions(result || { brands: [], categories: [] }); })
+      .catch((optionError) => { if (active) setOptionsError(optionError.message || "Unable to load product options."); })
+      .finally(() => { if (active) setOptionsLoading(false); });
+    return () => { active = false; };
+  }, [optionsRetry]);
   useEffect(() => {
     if (!router.isReady) return;
     let active = true;
@@ -92,13 +100,28 @@ export default function ProductDetail() {
           }
         >
           <section className={styles.panel}>
-            <ProductForm
-              product={product}
-              onSave={save}
-              saving={saving}
-              brands={options.brands}
-              categories={options.categories}
-            />
+            {optionsLoading ? (
+              <p role="status">Loading brands and categories…</p>
+            ) : optionsError ? (
+              <div className={styles.danger} role="alert">
+                {optionsError}{" "}
+                <button className={styles.retryButton} type="button" onClick={() => {
+                  setOptionsLoading(true);
+                  setOptionsError("");
+                  setOptionsRetry((count) => count + 1);
+                }}>Retry</button>
+              </div>
+            ) : (options.parentCategories ?? options.categories).length === 0 && !product.categoryId ? (
+              <div className={styles.danger} role="alert">No active categories are available. Existing category information remains unchanged until options can be loaded.</div>
+            ) : (
+              <ProductForm
+                product={product}
+                onSave={save}
+                saving={saving}
+                brands={options.brands}
+                categories={options.parentCategories ?? options.categories}
+              />
+            )}
           </section>
         </PermissionGuard>
       ) : (

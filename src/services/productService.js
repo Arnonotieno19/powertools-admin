@@ -44,6 +44,8 @@ export const productService = {
           categories: productCategories,
         })
       : api.get("/admin/products/options"),
+  getProductSubcategories: (parentId, includeInactive = false) =>
+    api.get(`/admin/products/categories/${parentId}/subcategories?includeInactive=${includeInactive}`),
   createProduct(payload) {
     if (!useMocks) return api.post("/admin/products", payload);
     const created = {

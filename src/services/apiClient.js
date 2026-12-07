@@ -21,28 +21,54 @@ export const API_BASE_URL = (
 ).replace(/\/+$/, "");
 
 let unauthorizedRedirectStarted = false;
+let sessionValidationRequest = null;
 
 function waitForAuthHydration() {
   if (typeof window === "undefined" || useAuthStore.getState().hasHydrated) {
-    return Promise.resolve();
+    return Promise.resolve(true);
   }
 
   return new Promise((resolve) => {
+    let unsubscribe = () => {};
     const timeout = window.setTimeout(() => {
       unsubscribe();
-      resolve();
+      resolve(false);
     }, 5000);
-    const unsubscribe = useAuthStore.subscribe((state) => {
+    unsubscribe = useAuthStore.subscribe((state) => {
       if (state.hasHydrated) {
         window.clearTimeout(timeout);
         unsubscribe();
-        resolve();
+        resolve(true);
       }
     });
   });
 }
 
-function handleUnauthorized() {
+async function validateCurrentSession(token) {
+  if (!token) return false;
+  if (!sessionValidationRequest) {
+    sessionValidationRequest = fetch(`${API_BASE_URL}/auth/me`, {
+      method: "GET",
+      headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+    })
+      .then((response) => response.status === 401 ? false : true)
+      .catch(() => null)
+      .finally(() => { sessionValidationRequest = null; });
+  }
+  return sessionValidationRequest;
+}
+
+async function handleUnauthorized(token, endpoint) {
+  if (typeof window === "undefined" || unauthorizedRedirectStarted) return;
+  if (!token) {
+    if (useAuthStore.getState().isAuthenticated) invalidateSession();
+    return;
+  }
+  if (!endpoint?.startsWith("/auth/me") && await validateCurrentSession(token) !== false) return;
+  invalidateSession();
+}
+
+function invalidateSession() {
   if (typeof window === "undefined" || unauthorizedRedirectStarted) return;
   const currentPath = `${window.location.pathname}${window.location.search}`;
   if (window.location.pathname === "/login") return;
@@ -50,8 +76,7 @@ function handleUnauthorized() {
   unauthorizedRedirectStarted = true;
   useAuthStore.getState().logout({ sessionExpired: true });
   const redirect = encodeURIComponent(currentPath);
-  const reason = "?reason=session-expired";
-  window.location.replace(`/login${reason}&redirect=${redirect}`);
+  window.location.replace(`/login?reason=session-expired&redirect=${redirect}`);
 }
 
 async function parseResponse(response) {
@@ -79,7 +104,11 @@ export async function apiFetch(
   endpoint,
   { method = "GET", body, headers = {}, auth = true, signal, ...options } = {},
 ) {
-  if (auth) await waitForAuthHydration();
+  if (auth && !(await waitForAuthHydration())) {
+    const error = new Error("Your admin session is still loading. Please retry.");
+    error.code = "AUTH_NOT_READY";
+    throw error;
+  }
   const token = auth ? useAuthStore.getState().accessToken : null;
   const requestHeaders = { Accept: "application/json", ...headers };
   if (body && !(body instanceof FormData))
@@ -93,7 +122,7 @@ export async function apiFetch(
     signal,
     ...options,
   });
-  if (response.status === 401) handleUnauthorized();
+  if (response.status === 401) await handleUnauthorized(token, endpoint);
   return parseResponse(response);
 }
 
@@ -101,7 +130,11 @@ export async function apiFetchBlob(
   endpoint,
   { headers = {}, auth = true, ...options } = {},
 ) {
-  if (auth) await waitForAuthHydration();
+  if (auth && !(await waitForAuthHydration())) {
+    const error = new Error("Your admin session is still loading. Please retry.");
+    error.code = "AUTH_NOT_READY";
+    throw error;
+  }
   const token = auth ? useAuthStore.getState().accessToken : null;
   const requestHeaders = { Accept: "application/octet-stream", ...headers };
   if (token) requestHeaders.Authorization = `Bearer ${token}`;
@@ -110,7 +143,7 @@ export async function apiFetchBlob(
     method: "GET",
     headers: requestHeaders,
   });
-  if (response.status === 401) handleUnauthorized();
+  if (response.status === 401) await handleUnauthorized(token, endpoint);
   if (!response.ok) await parseResponse(response);
   return response.blob();
 }

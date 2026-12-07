@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Button from "@/components/common/Button";
 import Input from "@/components/common/Input";
 import Select from "@/components/common/Select";
@@ -6,6 +6,7 @@ import PermissionGuard from "@/components/auth/PermissionGuard";
 import { PERMISSIONS, hasPermission } from "@/config/permissions";
 import { useAuthStore } from "@/store/authStore";
 import CatalogActionButton from "@/components/catalog/CatalogActionButton";
+import { productService } from "@/services/productService";
 import styles from "@/styles/Forms.module.css";
 
 const blank = {
@@ -13,7 +14,9 @@ const blank = {
   sku: "",
   brand: "DCA",
   category: "Drills & Drivers",
+  categoryId: "",
   subcategory: "",
+  subcategoryId: "",
   shortDescription: "",
   fullDescription: "",
   retailPrice: "",
@@ -46,6 +49,8 @@ export default function ProductForm({
       ? {
           ...blank,
           ...product,
+          categoryId: product.categoryId ? String(product.categoryId) : "",
+          subcategoryId: product.subcategoryId ? String(product.subcategoryId) : "",
           images: Array.isArray(product.images) ? product.images : blank.images,
           specifications: product.specifications?.length
             ? product.specifications
@@ -55,11 +60,58 @@ export default function ProductForm({
   );
   const [files, setFiles] = useState([]);
   const [imageError, setImageError] = useState("");
+  const [subcategories, setSubcategories] = useState([]);
+  const [loadedSubcategoryParentId, setLoadedSubcategoryParentId] = useState(null);
+  const [subcategoriesError, setSubcategoriesError] = useState("");
+  const [subcategoryRetry, setSubcategoryRetry] = useState(0);
+  const parentOptions = useMemo(() => {
+    const options = (categories || []).map((category) =>
+      typeof category === "string"
+      ? { value: category, label: category, name: category }
+      : { value: String(category.id), label: category.active === false ? `${category.name} (Disabled)` : category.name, name: category.name, active: category.active },
+    );
+    if (product?.categoryId && !options.some((option) => option.value === String(product.categoryId))) {
+      options.push({ value: String(product.categoryId), label: `${product.category} (Existing)`, name: product.category, active: false });
+    }
+    return options;
+  }, [categories, product]);
+  const selectedParent = parentOptions.find((option) =>
+    option.value === String(form.categoryId) || (!form.categoryId && option.name === form.category),
+  );
+  const selectedCategoryId = selectedParent && selectedParent.value !== selectedParent.name
+    ? selectedParent.value
+    : form.categoryId;
+  const subcategoriesLoading = Boolean(selectedCategoryId && String(loadedSubcategoryParentId) !== String(selectedCategoryId) && !subcategoriesError);
   const linkedImageCount = form.images.filter((image) =>
     image.url?.trim(),
   ).length;
   const update = (key, value) =>
     setForm((current) => ({ ...current, [key]: value }));
+
+  useEffect(() => {
+    if (!selectedCategoryId || !selectedParent || selectedParent.value === selectedParent.name) return undefined;
+    let current = true;
+    productService.getProductSubcategories(selectedCategoryId, Boolean(product))
+      .then((result) => {
+        if (!current) return;
+        const items = Array.isArray(result) ? result : [];
+        setSubcategories(items);
+        setLoadedSubcategoryParentId(String(selectedCategoryId));
+        setSubcategoriesError("");
+        if (product && String(product.categoryId || "") === String(selectedCategoryId) && !product.subcategoryId && product.subcategory) {
+          const existing = items.find((item) => item.name === product.subcategory);
+          if (existing) setForm((state) => ({ ...state, subcategoryId: String(existing.id) }));
+        }
+      })
+      .catch((error) => {
+        if (current) {
+          setLoadedSubcategoryParentId(String(selectedCategoryId));
+          setSubcategoriesError(error.message || "Unable to load subcategories.");
+          setSubcategories([]);
+        }
+      });
+    return () => { current = false; };
+  }, [selectedCategoryId, product, selectedParent, subcategoryRetry]);
   const updateSpec = (index, key, value) =>
     setForm((current) => ({
       ...current,
@@ -81,6 +133,10 @@ export default function ProductForm({
     onSave(
       {
         ...form,
+        category: selectedParent?.name || form.category,
+        categoryId: selectedCategoryId ? Number(selectedCategoryId) : undefined,
+        subcategory: subcategories.find((item) => String(item.id) === String(form.subcategoryId))?.name || "",
+        subcategoryId: form.subcategoryId ? Number(form.subcategoryId) : undefined,
         retailPrice: Number(form.retailPrice),
         wholesaleBasePrice: Number(form.wholesaleBasePrice),
         costPrice: form.costPrice ? Number(form.costPrice) : undefined,
@@ -130,17 +186,33 @@ export default function ProductForm({
         <Select
           id="category"
           label="Category"
-          options={categories}
-          value={form.category}
-          onChange={(e) => update("category", e.target.value)}
-        />
-        <Input
-          id="subcategory"
-          label="Subcategory"
+          options={[{ value: "", label: "Select a category" }, ...parentOptions.map(({ value, label, active }) => ({ value, label, disabled: active === false && value !== String(product?.categoryId || "") }))]}
           required
-          value={form.subcategory}
-          onChange={(e) => update("subcategory", e.target.value)}
+          value={form.categoryId || selectedParent?.value || ""}
+          onChange={(e) => {
+            const option = parentOptions.find((item) => item.value === e.target.value);
+            setForm((current) => ({ ...current, categoryId: option?.value !== option?.name ? option?.value || "" : "", category: option?.name || e.target.value, subcategory: "", subcategoryId: "" }));
+            setSubcategories([]);
+            setLoadedSubcategoryParentId(null);
+            setSubcategoriesError("");
+          }}
         />
+        <div className={styles.field}>
+          <label htmlFor="subcategory">Subcategory <span>(optional)</span></label>
+          <select
+            id="subcategory"
+            value={form.subcategoryId}
+            disabled={!selectedCategoryId || subcategoriesLoading || Boolean(subcategoriesError) || !subcategories.length}
+            onChange={(event) => {
+              const selected = subcategories.find((item) => String(item.id) === event.target.value);
+              setForm((current) => ({ ...current, subcategoryId: event.target.value, subcategory: selected?.name || "" }));
+            }}
+          >
+            <option value="">{!selectedCategoryId ? "Select a category first" : subcategoriesLoading ? "Loading subcategories…" : subcategoriesError ? "Unable to load subcategories" : !subcategories.length ? "No subcategories available" : "No subcategory"}</option>
+            {subcategories.map((item) => <option key={item.id} value={item.id} disabled={item.active === false && String(item.id) !== String(product?.subcategoryId || "") && item.name !== product?.subcategory}>{item.name}{item.active === false ? " (Disabled)" : ""}</option>)}
+          </select>
+          {subcategoriesError && <div className={styles.danger} role="alert">{subcategoriesError} <button className={styles.retryButton} type="button" onClick={() => { setLoadedSubcategoryParentId(null); setSubcategoriesError(""); setSubcategoryRetry((count) => count + 1); }}>Retry</button></div>}
+        </div>
         <Select
           id="status"
           label="Status"

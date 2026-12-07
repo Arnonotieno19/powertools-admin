@@ -13,12 +13,18 @@ export default function NewProduct() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [options, setOptions] = useState({ brands: [], categories: [] });
+  const [optionsLoading, setOptionsLoading] = useState(true);
+  const [optionsError, setOptionsError] = useState("");
+  const [optionsRetry, setOptionsRetry] = useState(0);
   useEffect(() => {
+    let active = true;
     productService
       .getProductOptions()
-      .then(setOptions)
-      .catch((err) => setError(err.message));
-  }, []);
+      .then((result) => { if (active) setOptions(result || { brands: [], categories: [] }); })
+      .catch((err) => { if (active) setOptionsError(err.message || "Unable to load product options."); })
+      .finally(() => { if (active) setOptionsLoading(false); });
+    return () => { active = false; };
+  }, [optionsRetry]);
   async function save(payload, files = []) {
     setSaving(true);
     setError("");
@@ -47,12 +53,14 @@ export default function NewProduct() {
       </PageHeader>
       <section className={styles.panel}>
         {error && <div className={styles.danger}>{error}</div>}
+        {optionsLoading ? <p role="status">Loading brands and categories…</p> : optionsError ? <div className={styles.danger} role="alert">{optionsError} <button className={styles.retryButton} type="button" onClick={() => { setOptionsLoading(true); setOptionsError(""); setOptionsRetry((count) => count + 1); }}>Retry</button></div> : (options.parentCategories ?? options.categories).length === 0 ? <div className={styles.danger} role="alert">No active categories are available. Contact an administrator before creating a product.</div> : (
         <ProductForm
           onSave={save}
           saving={saving}
           brands={options.brands}
-          categories={options.categories}
+          categories={options.parentCategories ?? options.categories}
         />
+        )}
       </section>
     </AdminLayout>
   );

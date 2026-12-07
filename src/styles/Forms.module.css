@@ -6,12 +6,27 @@
 .form {
   display: grid;
   gap: 18px;
+  min-width: 0;
+  max-width: 100%;
 }
 .grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
+  min-width: 0;
 }
+.form :is(input, select, textarea, button),
+.field,
+.subsection {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+}
+.form :is(input, select, textarea) {
+  width: 100%;
+}
+.field label span { color: var(--muted); font-weight: 400; }
+.retryButton { border: 0; background: transparent; color: var(--blue); text-decoration: underline; padding: 2px 4px; font-weight: 700; }
 .field {
   display: grid;
   gap: 7px;
@@ -146,8 +161,9 @@
 }
 .specRow {
   display: grid;
-  grid-template-columns: 1fr 1fr 38px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 38px;
   gap: 8px;
+  min-width: 0;
 }
 .specRow input {
   height: 40px;
@@ -170,6 +186,37 @@
     flex-direction: column;
   }
   .specRow {
-    grid-template-columns: 1fr 1fr 36px;
+    grid-template-columns: minmax(0, 1fr) 36px;
+    align-items: stretch;
+  }
+  .specRow input {
+    grid-column: 1;
+  }
+  .specRow button {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+  .formActions > * {
+    flex: 1 1 150px;
+    min-width: 0;
+  }
+  .sectionHeading > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .sectionHeading > button {
+    max-width: 100%;
+    white-space: normal;
+  }
+  .field input[type="file"] {
+    padding: 8px;
+    height: auto;
+  }
+  .specRow input {
+    overflow-wrap: anywhere;
+  }
+  .grid > * {
+    min-width: 0;
+    max-width: 100%;
   }
 }

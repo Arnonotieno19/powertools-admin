@@ -18,6 +18,8 @@ export const catalogService = {
       `/admin/categories/parents${excludeId ? `?excludeId=${excludeId}` : ""}`,
     ),
   createCategory: (payload) => api.post("/admin/categories", payload),
+  createCategoryWithSubcategories: (payload) => api.post("/admin/categories/batch", payload),
+  createSubcategories: (payload) => api.post("/admin/categories/batch/subcategories", payload),
   updateCategory: (id, payload) => api.put(`/admin/categories/${id}`, payload),
   deleteCategory: (id) => api.delete(`/admin/categories/${id}`),
   setCategoryStatus: (id, active) =>

@@ -234,6 +234,32 @@
 .table tbody tr:hover {
   background: #fcfcfd;
 }
+.clickableRow { cursor: pointer; }
+.clickableRow:hover,
+.clickableRow:focus-visible { background: #fff8eb !important; }
+.detailOverview { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(300px, 1fr); gap: 20px; border: 1px solid #dce1e6; padding: 18px; background: #fff; }
+.detailOverview .detailIntro { align-items: flex-start; }
+.detailOverview .detailGrid { margin: 0; }
+.detailOverview .detailIntro p { color: #697789; font-size: 13px; }
+.inlineSubcategoryForm { margin: 0 20px 18px; padding: 16px; border: 1px solid #dce1e6; background: #f8f9fa; }
+.inlineSubcategoryForm h3 { margin: 0 0 12px; font-size: 14px; }
+.subcategoryFormGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.formActions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.subcategoryEditor { margin-top: 18px; border-top: 1px solid #e3e7eb; padding-top: 14px; }
+.subcategoryEditorHeader, .subcategoryDraftTitle { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.subcategoryEditorHeader h3 { margin: 0; font-size: 14px; }
+.subcategoryEditorHeader small { display: block; margin-top: 4px; color: #697789; }
+.subcategoryDraftList { max-height: 290px; overflow-y: auto; margin-top: 10px; }
+.subcategoryDraft { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; margin-top: 8px; border: 1px solid #dce1e6; padding: 12px; background: #fafbfc; }
+.subcategoryDraftTitle { grid-column: 1 / -1; }
+.subcategoryDraftTitle button { border: 0; background: transparent; color: #a52835; cursor: pointer; font-size: 20px; }
+.subcategoryDraft .activeToggle { align-self: end; }
+.subcategoryEmpty { margin: 10px 0 0; padding: 12px; background: #f7f8fa; color: #697789; font-size: 12px; }
+.modalChildren { margin-top: 18px; border-top: 1px solid #e3e7eb; padding-top: 14px; }
+.modalChildren ul { list-style: none; margin: 8px 0 0; padding: 0; }
+.modalChildren li { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid #edf0f3; padding: 9px 0; font-size: 12px; }
+.modalChildren li span { color: #697789; }
+.orderPreview { color: #805000; }
 
 .table th:first-child,
 .table td:first-child {
@@ -765,6 +791,22 @@
 }
 
 @media (max-width: 700px) {
+  .page,
+  .panel,
+  .panelHeader,
+  .filters,
+  .mobileList,
+  .mobileCard,
+  .mobileCardHead,
+  .mobileCardFoot {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .detailOverview { grid-template-columns: 1fr; }
+  .subcategoryFormGrid { grid-template-columns: 1fr; }
+  .subcategoryDraft { grid-template-columns: 1fr; }
+  .subcategoryDraftTitle { grid-column: auto; }
   .heading {
     align-items: flex-start;
   }
@@ -789,16 +831,24 @@
     align-items: flex-start;
     padding: 15px;
   }
+  .panelHeader > div { min-width: 0; }
+  .panelHeader > span { white-space: nowrap; flex: 0 0 auto; }
   .filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     padding: 0 14px 14px;
   }
   .search {
     max-width: none;
-    flex-basis: 100%;
-  }
-  .filters select {
+    grid-column: 1 / -1;
+    width: 100%;
     min-width: 0;
-    flex: 1;
+  }
+  .filters select,
+  .filters > button {
+    width: 100%;
+    min-width: 0;
+    white-space: normal;
   }
   .tableWrap {
     display: none;
@@ -823,21 +873,48 @@
     min-width: 0;
   }
   .mobileCardHead .categoryCell b {
-    max-width: 170px;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .mobileCardHead .categoryCell > div {
+    min-width: 0;
+  }
+  .mobileCard .secondaryButton {
+    width: 100%;
+    white-space: normal;
   }
   .mobileCard > p {
     margin: 9px 0;
     color: #637183;
     font-size: 12px;
+    overflow-wrap: anywhere;
   }
   .mobileCardFoot {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-content: stretch;
+    align-items: start;
     border-top: 1px solid #edf0f3;
     padding-top: 9px;
     color: #697789;
     font-size: 11px;
   }
   .actions {
-    gap: 4px;
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .mobileCardFoot .actions > * {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+  }
+  .mobileCardFoot .actions button { min-height: 44px; }
+  .mobileCardFoot > span {
+    white-space: nowrap;
   }
   .iconButton {
     width: 34px;
@@ -892,8 +969,7 @@
     flex-direction: column;
   }
   .actions {
-    width: 100%;
-    justify-content: flex-end;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
