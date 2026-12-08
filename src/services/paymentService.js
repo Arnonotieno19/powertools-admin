@@ -5,4 +5,6 @@ export const paymentService = {
     return api.get(`/admin/payments?${new URLSearchParams(query)}`);
   },
   reconcile: (id) => api.post(`/admin/payments/${id}/reconcile`, {}),
+  recordManual: (payload) => api.post("/admin/payments/manual", payload),
+  verifyManual: (id) => api.post(`/admin/payments/${id}/verify`, {}),
 };

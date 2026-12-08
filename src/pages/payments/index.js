@@ -1,4 +1,10 @@
 import { useEffect, useState } from "react";
+import Dialog from "@mui/material/Dialog";
+import DialogTitle from "@mui/material/DialogTitle";
+import DialogContent from "@mui/material/DialogContent";
+import DialogActions from "@mui/material/DialogActions";
+import TextField from "@mui/material/TextField";
+import MenuItem from "@mui/material/MenuItem";
 import Link from "next/link";
 import AdminLayout from "@/components/layout/AdminLayout";
 import PageHeader from "@/components/common/PageHeader";
@@ -11,11 +17,16 @@ import SearchInput from "@/components/common/SearchInput";
 import Pagination from "@/components/common/Pagination";
 import { paymentService } from "@/services/paymentService";
 import { PERMISSIONS } from "@/config/permissions";
+import { hasPermission } from "@/config/permissions";
+import { useAuthStore } from "@/store/authStore";
 import { formatCurrency } from "@/utils/format";
 import { downloadCsv } from "@/utils/csv";
 import { fetchAllFiltered, downloadXlsx, downloadPdf, exportMetadata } from "@/utils/dataExport";
 import styles from "@/styles/Tables.module.css";
 export default function Payments() {
+  const user = useAuthStore((state) => state.user);
+  const canRecord = hasPermission(user, PERMISSIONS.PAYMENT_RECORD);
+  const canVerify = hasPermission(user, PERMISSIONS.PAYMENT_VERIFY);
   const [status, setStatus] = useState("");
   const [search, setSearch] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
@@ -29,6 +40,9 @@ export default function Payments() {
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState("");
   const [exportBusy, setExportBusy] = useState(false);
+  const [manualOpen, setManualOpen] = useState(false);
+  const [manualBusy, setManualBusy] = useState(false);
+  const [manual, setManual] = useState({ orderId: "", method: "MPESA", amount: "", transactionReference: "", paymentDate: new Date().toISOString().slice(0, 16), notes: "" });
   const load = () =>
     paymentService
       .list({ status, search: searchQuery, method, from, to, page: page - 1, size })
@@ -64,6 +78,24 @@ export default function Payments() {
       setBusy(null);
     }
   }
+  async function recordManual(event) {
+    event.preventDefault();
+    if (manualBusy) return;
+    setManualBusy(true); setError("");
+    try {
+      await paymentService.recordManual({ ...manual, orderId: Number(manual.orderId), amount: Number(manual.amount), paymentDate: new Date(manual.paymentDate).toISOString() });
+      setManualOpen(false);
+      setManual({ orderId: "", method: "MPESA", amount: "", transactionReference: "", paymentDate: new Date().toISOString().slice(0, 16), notes: "" });
+      await load();
+    } catch (e) { setError(e.message); }
+    finally { setManualBusy(false); }
+  }
+  async function verifyManual(id) {
+    setBusy(id); setError("");
+    try { await paymentService.verifyManual(id); await load(); }
+    catch (e) { setError(e.message); }
+    finally { setBusy(null); }
+  }
   const exportColumns = [["orderNumber", "Order"], ["customer", "Customer"], ["phoneNumber", "Phone"], ["paymentMethod", "Method"], ["checkoutRequestId", "Provider reference"], ["amount", "Amount KES"], ["status", "Status"], ["receipt", "Receipt"], ["resultDescription", "Provider result"], ["createdAt", "Created"]];
   async function exportAll(format) {
     setExportBusy(true);
@@ -88,7 +120,7 @@ export default function Payments() {
       <PageHeader
         title="Payments"
         description="Live M-Pesa requests, callback outcomes and transaction reconciliation."
-      ><Button variant="outline" disabled={!result?.totalElements || exportBusy} onClick={() => exportAll("csv")}>{exportBusy ? "Preparing export…" : "Export all filtered CSV"}</Button><Button variant="outline" disabled={!result?.totalElements || exportBusy} onClick={() => exportAll("xlsx")}>Export XLSX</Button><Button variant="outline" disabled={!result?.totalElements || exportBusy} onClick={() => exportAll("pdf")}>Export PDF</Button></PageHeader>
+      >{canRecord && <Button onClick={() => setManualOpen(true)}>Record Manual Payment</Button>}<Button variant="outline" disabled={!result?.totalElements || exportBusy} onClick={() => exportAll("csv")}>{exportBusy ? "Preparing export…" : "Export all filtered CSV"}</Button><Button variant="outline" disabled={!result?.totalElements || exportBusy} onClick={() => exportAll("xlsx")}>Export XLSX</Button><Button variant="outline" disabled={!result?.totalElements || exportBusy} onClick={() => exportAll("pdf")}>Export PDF</Button></PageHeader>
       <section className={styles.panel}>
         <div className={styles.toolbar}>
           <SearchInput placeholder="Search order, receipt, transaction or customer…" value={search} onChange={(event) => setSearch(event.target.value)} />
@@ -101,7 +133,7 @@ export default function Payments() {
             }}
           >
             <option value="">All statuses</option>
-            {["PENDING", "INITIATED", "PAID", "FAILED", "CANCELLED"].map(
+            {["PENDING", "INITIATED", "PENDING_VERIFICATION", "PARTIALLY_PAID", "PAID", "FAILED", "CANCELLED", "REFUNDED", "PARTIALLY_REFUNDED"].map(
               (item) => (
                 <option key={item}>{item}</option>
               ),
@@ -147,7 +179,7 @@ export default function Payments() {
                       <td>{payment.customer}</td>
                       <td>{payment.phoneNumber}</td>
                       <td>{payment.paymentMethod || payment.provider || "—"}</td>
-                      <td>{payment.checkoutRequestId || "—"}</td>
+                      <td>{payment.checkoutRequestId || payment.transactionReference || "—"}</td>
                       <td>{formatCurrency(payment.amount)}</td>
                       <td>
                         <StatusBadge status={payment.status} />
@@ -159,7 +191,7 @@ export default function Payments() {
                       </td>
                       <td>{payment.createdAt ? new Date(payment.createdAt).toLocaleString("en-KE") : "—"}</td>
                       <td>
-                        {payment.checkoutRequestId &&
+                        {payment.provider === "MANUAL" && payment.status === "PENDING_VERIFICATION" && canVerify ? <button className={styles.action} disabled={busy === payment.id} onClick={() => verifyManual(payment.id)}>{busy === payment.id ? "Verifying…" : "Verify payment"}</button> : payment.checkoutRequestId &&
                         payment.status !== "PAID" ? (
                           <button
                             className={styles.action}
@@ -186,6 +218,20 @@ export default function Payments() {
           </>
         )}
       </section>
+      <Dialog open={manualOpen} onClose={() => !manualBusy && setManualOpen(false)} fullWidth maxWidth="sm" aria-labelledby="record-payment-title">
+        <form onSubmit={recordManual}>
+          <DialogTitle id="record-payment-title">Record manual payment</DialogTitle>
+          <DialogContent sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 2, pt: "12px !important" }}>
+            <TextField required type="number" label="Order ID" inputProps={{ min: 1, step: 1 }} value={manual.orderId} onChange={(e) => setManual({ ...manual, orderId: e.target.value })} />
+            <TextField required select label="Payment method" value={manual.method} onChange={(e) => setManual({ ...manual, method: e.target.value })}>{["MPESA", "BANK_TRANSFER", "CASH", "CARD", "OTHER"].map((method) => <MenuItem key={method} value={method}>{method.replace("_", " ")}</MenuItem>)}</TextField>
+            <TextField required type="number" label="Amount received (KES)" inputProps={{ min: 0.01, step: 0.01 }} value={manual.amount} onChange={(e) => setManual({ ...manual, amount: e.target.value })} />
+            <TextField required label="Transaction reference" value={manual.transactionReference} onChange={(e) => setManual({ ...manual, transactionReference: e.target.value })} />
+            <TextField required type="datetime-local" label="Payment date" InputLabelProps={{ shrink: true }} value={manual.paymentDate} onChange={(e) => setManual({ ...manual, paymentDate: e.target.value })} />
+            <TextField label="Notes" multiline maxRows={3} value={manual.notes} onChange={(e) => setManual({ ...manual, notes: e.target.value })} />
+          </DialogContent>
+          <DialogActions><Button type="button" onClick={() => setManualOpen(false)} disabled={manualBusy}>Cancel</Button><Button type="submit" variant="contained" disabled={manualBusy}>{manualBusy ? "Saving…" : "Record for verification"}</Button></DialogActions>
+        </form>
+      </Dialog>
     </AdminLayout>
   );
 }

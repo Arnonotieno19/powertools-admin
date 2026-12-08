@@ -37,8 +37,26 @@ export const wholesaleService = {
   getQuotations(params = {}) {
     return api.get(`/admin/wholesale-applications/quotations?${new URLSearchParams(params)}`);
   },
+  createQuotation(payload) {
+    return api.post("/admin/wholesale-applications/quotations", payload);
+  },
   updateQuotationStatus(id, status) {
     return api.patch(`/admin/wholesale-applications/quotations/${id}/status`, { status });
+  },
+  sendQuotation(id, payload) {
+    return api.post(`/admin/wholesale-applications/quotations/${id}/email`, payload);
+  },
+  getQuotationEmailHistory(id) {
+    return api.get(`/admin/wholesale-applications/quotations/${id}/email-history`);
+  },
+  async downloadQuotation(id, reference) {
+    const blob = await apiFetchBlob(`/admin/wholesale-applications/quotations/${id}/pdf`);
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `Wajuzi-Quotation-${reference}.pdf`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   },
   updateStatus: (id, status, pricingTier = null) => {
     if (!useMocks)

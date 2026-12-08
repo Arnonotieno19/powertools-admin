@@ -18,6 +18,8 @@ import { fetchAllFiltered, downloadXlsx, downloadPdf, exportMetadata } from "@/u
 import { downloadCsv } from "@/utils/csv";
 
 const statuses = [
+  "PENDING_CONFIRMATION",
+  "CONFIRMED",
   "PENDING_PAYMENT",
   "PAID",
   "PROCESSING",
@@ -25,6 +27,7 @@ const statuses = [
   "READY_FOR_DISPATCH",
   "SHIPPED",
   "DELIVERED",
+  "COMPLETED",
   "CANCELLED",
 ];
 export default function Orders() {
@@ -37,6 +40,7 @@ export default function Orders() {
   const [paymentStatus, setPaymentStatus] = useState("");
   const [orderType, setOrderType] = useState("");
   const [customerAccountType, setCustomerAccountType] = useState("");
+  const [checkoutChannel, setCheckoutChannel] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [size, setSize] = useState(30);
@@ -54,7 +58,7 @@ export default function Orders() {
   useEffect(() => {
     let active = true;
     (deliveryView ? orderService.getDeliveries : orderService.getOrders)
-      .call(orderService, { search: searchQuery, status, paymentStatus, orderType, customerAccountType, from, to, page: page - 1, size })
+      .call(orderService, { search: searchQuery, status, paymentStatus, orderType, customerAccountType, checkoutChannel, from, to, page: page - 1, size })
       .then((data) => {
         if (active) { setResult(data); setError(""); }
       })
@@ -64,7 +68,7 @@ export default function Orders() {
     return () => {
       active = false;
     };
-  }, [searchQuery, status, paymentStatus, orderType, customerAccountType, from, to, page, size, retry, deliveryView]);
+  }, [searchQuery, status, paymentStatus, orderType, customerAccountType, checkoutChannel, from, to, page, size, retry, deliveryView]);
   const resetFilters = () => {
     setSearch("");
     setSearchQuery("");
@@ -72,20 +76,21 @@ export default function Orders() {
     setPaymentStatus("");
     setOrderType("");
     setCustomerAccountType("");
+    setCheckoutChannel("");
     setFrom("");
     setTo("");
     setPage(1);
   };
-  const exportColumns = [["orderNumber", "Order"], ["customer", "Customer"], ["customerAccountType", "Customer account type"], ["phone", "Phone"], ["type", "Order classification"], ["items", "Item quantity"], ["date", "Date"], ["paymentStatus", "Payment status"], ["status", "Fulfilment status"], ["delivery", "Delivery"], ["total", "Total KES"]];
+  const exportColumns = [["orderNumber", "Order"], ["customer", "Customer"], ["customerAccountType", "Customer account type"], ["checkoutChannel", "Checkout channel"], ["phone", "Phone"], ["type", "Order classification"], ["items", "Item quantity"], ["date", "Date"], ["paymentStatus", "Payment status"], ["status", "Fulfilment status"], ["delivery", "Delivery"], ["total", "Total KES"]];
   async function exportAll(format) {
     setExportBusy(true);
     try {
-      const filters = { search: searchQuery, status, paymentStatus, orderType, customerAccountType, from, to };
+      const filters = { search: searchQuery, status, paymentStatus, orderType, customerAccountType, checkoutChannel, from, to };
       const records = await fetchAllFiltered(orderService.getOrders, filters);
       const metadata = exportMetadata(filters);
       if (format === "xlsx") await downloadXlsx("wajuzi-orders-filtered.xlsx", "Orders", exportColumns, records, metadata);
       else if (format === "pdf") downloadPdf("wajuzi-orders-filtered.pdf", "Orders", exportColumns, records, metadata);
-      else downloadCsv("wajuzi-orders-filtered.csv", [["Order", "Customer", "Customer account type", "Phone", "Order classification", "Item quantity", "Date", "Payment status", "Fulfilment status", "Delivery", "Total KES"], ...records.map(order => [order.orderNumber, order.customer, order.customerAccountType, order.phone, order.type, order.items, order.date, order.paymentStatus, order.status, order.delivery, order.total])]);
+      else downloadCsv("wajuzi-orders-filtered.csv", [["Order", "Customer", "Customer account type", "Checkout channel", "Phone", "Order classification", "Item quantity", "Date", "Payment status", "Fulfilment status", "Delivery", "Total KES"], ...records.map(order => [order.orderNumber, order.customer, order.customerAccountType, order.checkoutChannel, order.phone, order.type, order.items, order.date, order.paymentStatus, order.status, order.delivery, order.total])]);
     } catch (e) { setError(e.message || "The complete filtered order export failed."); }
     finally { setExportBusy(false); }
   }
@@ -124,10 +129,11 @@ export default function Orders() {
           </select>
           <select className={styles.select} value={paymentStatus} aria-label="Payment status" onChange={(e) => { setPaymentStatus(e.target.value); setPage(1); }}>
             <option value="">All payment statuses</option>
-            {["PENDING", "INITIATED", "PAID", "FAILED", "CANCELLED"].map((item) => <option key={item}>{item}</option>)}
+            {["PENDING", "INITIATED", "PENDING_VERIFICATION", "PARTIALLY_PAID", "PAID", "FAILED", "CANCELLED", "REFUNDED", "PARTIALLY_REFUNDED"].map((item) => <option key={item}>{item}</option>)}
           </select>
           {!deliveryView && <select className={styles.select} value={orderType} aria-label="Order classification" onChange={(e) => { setOrderType(e.target.value); setPage(1); }}><option value="">All classifications</option>{["RETAIL", "WHOLESALE", "MIXED"].map((item) => <option key={item} value={item}>{item === "MIXED" ? "Mixed" : item === "WHOLESALE" ? "Wholesale" : "Retail"}</option>)}</select>}
           {!deliveryView && <select className={styles.select} value={customerAccountType} aria-label="Customer account type" onChange={(e) => { setCustomerAccountType(e.target.value); setPage(1); }}><option value="">All customer types</option><option value="RETAIL">Retail customer</option><option value="WHOLESALE">Wholesale customer</option></select>}
+          {!deliveryView && <select className={styles.select} value={checkoutChannel} aria-label="Checkout channel" onChange={(e) => { setCheckoutChannel(e.target.value); setPage(1); }}><option value="">All checkout channels</option><option value="ONLINE">Online checkout</option><option value="WHATSAPP">WhatsApp</option></select>}
           <label className={styles.dateFilter}>From <input type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} /></label>
           <label className={styles.dateFilter}>To <input type="date" min={from || undefined} value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} /></label>
           <button type="button" className={styles.action} onClick={resetFilters}>Reset filters</button>
@@ -148,6 +154,7 @@ export default function Orders() {
                     <th>Customer</th>
                     <th>Account type</th>
                     <th>Type</th>
+                    <th>Channel</th>
                     <th>Items</th>
                     <th>Date</th>
                     <th>Payment</th>
@@ -171,6 +178,7 @@ export default function Orders() {
                       <td>
                         {order.type === "MIXED" ? "Mixed" : order.type === "WHOLESALE" ? "Wholesale" : "Retail"}
                       </td>
+                      <td>{order.checkoutChannel === "WHATSAPP" ? "WhatsApp" : "Online"}</td>
                       <td>{order.items}</td>
                       <td>{order.date}</td>
                       <td>

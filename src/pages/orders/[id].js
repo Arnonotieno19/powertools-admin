@@ -14,8 +14,12 @@ import { formatCurrency } from "@/utils/format";
 import styles from "@/styles/Forms.module.css";
 import tableStyles from "@/styles/Tables.module.css";
 import orderStyles from "@/styles/Orders.module.css";
+import Inventory2OutlinedIcon from "@mui/icons-material/Inventory2Outlined";
 
 const stages = [
+  "PENDING_CONFIRMATION",
+  "CONFIRMED",
+  "PENDING_PAYMENT",
   "ORDER_PLACED",
   "PAYMENT_CONFIRMED",
   "PROCESSING",
@@ -23,13 +27,17 @@ const stages = [
   "READY_FOR_DISPATCH",
   "SHIPPED",
   "DELIVERED",
+  "COMPLETED",
 ];
 const transitions = {
+  PENDING_CONFIRMATION: ["CONFIRMED", "Confirm Order"],
+  CONFIRMED: ["PENDING_PAYMENT", "Request Payment"],
   PAID: ["PROCESSING", "Start Processing"],
   PROCESSING: ["PACKED", "Mark Packed"],
   PACKED: ["READY_FOR_DISPATCH", "Ready for Dispatch"],
   READY_FOR_DISPATCH: ["SHIPPED", "Mark Shipped"],
   SHIPPED: ["DELIVERED", "Mark Delivered"],
+  DELIVERED: ["COMPLETED", "Complete Order"],
 };
 export default function OrderDetail() {
   const router = useRouter();
@@ -121,6 +129,7 @@ export default function OrderDetail() {
                   ["Phone", order.phone],
                     ["Customer Account Type", order.customerAccountType === "WHOLESALE" ? "Wholesale" : "Retail"],
                     ["Order Classification", order.type === "MIXED" ? "Mixed retail and wholesale" : order.type === "WHOLESALE" ? "Wholesale" : "Retail"],
+                  ["Checkout Channel", order.checkoutChannel === "WHATSAPP" ? "WhatsApp · unpaid until verified" : "Online"],
                   ["Delivery Method", order.delivery],
                   ["Delivery Address", order.address],
                 ].map(([key, value]) => (
@@ -148,7 +157,7 @@ export default function OrderDetail() {
                     {order.orderItems.map((item) => (
                       <tr key={`${item.variantId}-${item.purchaseMode || "RETAIL"}`}>
                         <td>
-                          <span className={orderStyles.productImage}>🛠</span>
+                          <span className={orderStyles.productImage}><Inventory2OutlinedIcon fontSize="small" /></span>
                         </td>
                         <td>
                           <strong>{item.sku}</strong>
@@ -190,6 +199,11 @@ export default function OrderDetail() {
             </section>
             <aside className={styles.panel}>
               <h3>Fulfilment Timeline</h3>
+              {order.phone ? <a className={orderStyles.statusAction} href={(() => {
+                const digits = String(order.phone).replace(/\D/g, "");
+                const normalized = digits.startsWith("0") ? "254" + digits.slice(1) : digits.startsWith("254") ? digits : "254" + digits;
+                return "https://wa.me/" + normalized + "?text=" + encodeURIComponent("Hello " + order.customer + ", regarding order " + order.orderNumber + ".");
+              })()} target="_blank" rel="noreferrer">Contact customer via WhatsApp</a> : null}
               <div className={orderStyles.timeline}>
                 {stages.map((stage, index) => {
                   const event = history.get(stage);
