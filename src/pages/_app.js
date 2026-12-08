@@ -6,11 +6,12 @@ export default function App({ Component, pageProps }) {
   return (
     <AuthHydrator>
       <Head>
-        <title>ToolMart Admin Portal</title>
+        <title>Wajuzi Power Tools | Admin Portal</title>
         <meta
           name="description"
-          content="ToolMart staff administration portal"
+          content="Wajuzi Power Tools staff administration portal"
         />
+        <meta name="robots" content="noindex, nofollow" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
       </Head>
       <Component {...pageProps} />

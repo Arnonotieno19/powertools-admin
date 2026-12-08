@@ -3,6 +3,7 @@ import AdminLayout from "@/components/layout/AdminLayout";
 import PageHeader from "@/components/common/PageHeader";
 import Button from "@/components/common/Button";
 import Loader from "@/components/common/Loader";
+import ErrorState from "@/components/common/ErrorState";
 import { settingsService } from "@/services/settingsService";
 import { PERMISSIONS } from "@/config/permissions";
 import styles from "@/styles/Settings.module.css";
@@ -50,9 +51,14 @@ export default function Settings() {
   const [settings, setSettings] = useState(null);
   const [saved, setSaved] = useState("");
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const readOnlySection = active === "Payments" || active === "Integrations";
   useEffect(() => {
-    settingsService.getSettings().then(setSettings);
-  }, []);
+    let active = true;
+    settingsService.getSettings().then((data) => { if (active) { setSettings(data); setError(""); } }).catch((requestError) => { if (active) setError(requestError.message || "Settings could not be loaded."); });
+    return () => { active = false; };
+  }, [loadAttempt]);
   function change(key, value) {
     setSaved("");
     setSettings((current) => ({
@@ -62,17 +68,25 @@ export default function Settings() {
   }
   async function save() {
     setBusy(true);
-    await settingsService.updateSettings({ [active]: settings[active] });
-    setBusy(false);
-    setSaved(`${active} settings saved locally.`);
+    setError("");
+    setSaved("");
+    try {
+      const updated = await settingsService.updateSettings({ [active]: settings[active] });
+      setSettings(updated);
+      setSaved(`${active} settings saved.`);
+    } catch (requestError) {
+      setError(requestError.message || `${active} settings could not be saved. Your changes are still on this page.`);
+    } finally {
+      setBusy(false);
+    }
   }
   return (
     <AdminLayout permission={PERMISSIONS.SETTINGS_MANAGE}>
       <PageHeader
         title="System Settings"
-        description="Manage ToolMart operational defaults. Backend-owned secrets are never stored here."
+        description="Manage supported operational defaults. Backend-owned secrets are never stored here."
       >
-        <Button onClick={save} disabled={!settings || busy}>
+        <Button onClick={save} disabled={!settings || busy || readOnlySection}>
           {busy ? "Saving…" : "Save Changes"}
         </Button>
       </PageHeader>
@@ -90,10 +104,13 @@ export default function Settings() {
           </button>
         ))}
       </nav>
-      {!settings ? (
+      {error && !settings ? (
+        <ErrorState message={error} onRetry={() => setLoadAttempt((attempt) => attempt + 1)} />
+      ) : !settings ? (
         <Loader label="Loading settings…" />
       ) : (
         <section className={styles.panel}>
+          {error && <div className={styles.failure} role="alert">{error}</div>}
           {saved && <div className={styles.success}>{saved}</div>}
           {active === "Payments" && (
             <div className={styles.notice}>
@@ -101,6 +118,7 @@ export default function Settings() {
               backend. Masked values below are status placeholders only.
             </div>
           )}
+          {readOnlySection && <div className={styles.notice}>This section is read-only. Configure these integrations through the protected production environment settings.</div>}
           {active === "Integrations" ? (
             <IntegrationSettings values={settings.Integrations} />
           ) : (

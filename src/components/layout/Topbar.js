@@ -8,6 +8,13 @@ import { ROLE_LABELS } from "@/config/roles";
 import { PERMISSIONS } from "@/config/permissions";
 import { notificationService } from "@/services/notificationService";
 import NotificationsNoneOutlinedIcon from "@mui/icons-material/NotificationsNoneOutlined";
+import MenuOutlinedIcon from "@mui/icons-material/MenuOutlined";
+import ExpandMoreOutlinedIcon from "@mui/icons-material/ExpandMoreOutlined";
+import PersonOutlineOutlinedIcon from "@mui/icons-material/PersonOutlineOutlined";
+import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
+import NotificationsActiveOutlinedIcon from "@mui/icons-material/NotificationsActiveOutlined";
+import HelpOutlineOutlinedIcon from "@mui/icons-material/HelpOutlineOutlined";
+import LogoutOutlinedIcon from "@mui/icons-material/LogoutOutlined";
 import styles from "@/styles/AdminLayout.module.css";
 export default function Topbar() {
   const router = useRouter();
@@ -50,7 +57,7 @@ export default function Topbar() {
     setNotificationsOpen(opening);
     setAccountOpen(false);
     if (!opening) return;
-    try { setNotifications(await notificationService.list()); }
+    try { const result = await notificationService.listPage({ page: 0, size: 8 }); setNotifications(result.content || []); }
     catch { setNotifications([]); }
   }
 
@@ -94,7 +101,7 @@ export default function Topbar() {
         onClick={toggleSidebar}
         aria-label="Open navigation"
       >
-        ☰
+        <MenuOutlinedIcon aria-hidden="true" />
       </button>
       <div className={styles.actions}>
         <div className={styles.notificationMenu} ref={notificationsRef}>
@@ -125,9 +132,7 @@ export default function Topbar() {
             <span className={`${styles.avatar} ${styles.profileAvatar}`}>
               {initials || "?"}
             </span>
-            <span className={styles.accountChevron} aria-hidden="true">
-              ⌄
-            </span>
+            <ExpandMoreOutlinedIcon className={styles.accountChevron} aria-hidden="true" fontSize="small" />
           </button>
           {accountOpen && (
             <div
@@ -139,32 +144,16 @@ export default function Topbar() {
                 <strong>{displayName || user?.email || "Staff account"}</strong>
                 <small>{ROLE_LABELS[user?.role] || user?.role || ""}</small>
               </div>
-              <Link className={styles.accountAction} href="/profile" onClick={() => setAccountOpen(false)}>My Profile</Link>
-              {canManageSettings ? (
-                <Link
-                  className={styles.accountAction}
-                  href="/settings"
-                  onClick={() => setAccountOpen(false)}
-                >
-                  System Settings
-                </Link>
-              ) : (
-                <button
-                  type="button"
-                  className={styles.disabledAccountAction}
-                  disabled
-                >
-                  System Settings <span>Restricted</span>
-                </button>
-              )}
-              <Link className={styles.accountAction} href="/notifications" onClick={() => setAccountOpen(false)}>Notifications</Link>
-              <Link className={styles.accountAction} href="/help" onClick={() => setAccountOpen(false)}>Help &amp; Support</Link>
+              <Link className={styles.accountAction} href="/profile" onClick={() => setAccountOpen(false)}><PersonOutlineOutlinedIcon fontSize="small" />My Profile</Link>
+              {canManageSettings && <Link className={styles.accountAction} href="/settings" onClick={() => setAccountOpen(false)}><SettingsOutlinedIcon fontSize="small" />System Settings</Link>}
+              <Link className={styles.accountAction} href="/notifications" onClick={() => setAccountOpen(false)}><NotificationsActiveOutlinedIcon fontSize="small" />Notifications</Link>
+              <Link className={styles.accountAction} href="/help" onClick={() => setAccountOpen(false)}><HelpOutlineOutlinedIcon fontSize="small" />Help &amp; Support</Link>
               <button
                 type="button"
                 className={styles.accountLogout}
                 onClick={logout}
               >
-                Logout
+                <LogoutOutlinedIcon fontSize="small" />Logout
               </button>
             </div>
           )}

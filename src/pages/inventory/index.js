@@ -28,7 +28,7 @@ export default function Inventory() {
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = usePageSizePreference(
     "inventoryRowsPerPage",
-    10,
+    30,
   );
   const [result, setResult] = useState(null);
   const [options, setOptions] = useState(null);

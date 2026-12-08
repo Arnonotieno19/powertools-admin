@@ -12,7 +12,7 @@ const endpoints = {
 export const reportService = {
   getReport(tab, filters = {}) {
     return api.get(
-      `/reports/${endpoints[tab]}?${new URLSearchParams(filters)}`,
+      `/reports/${endpoints[tab]}?${new URLSearchParams(Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== "" && value != null)))}`,
     );
   },
 };

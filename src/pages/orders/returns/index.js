@@ -7,26 +7,35 @@ import Button from "@/components/common/Button";
 import Loader from "@/components/common/Loader";
 import EmptyState from "@/components/common/EmptyState";
 import Pagination from "@/components/common/Pagination";
+import PageSizeControl from "@/components/common/PageSizeControl";
+import ErrorState from "@/components/common/ErrorState";
+import ConfirmDialog from "@/components/common/ConfirmDialog";
 import { orderService } from "@/services/orderService";
 import { PERMISSIONS } from "@/config/permissions";
 import styles from "@/styles/Tables.module.css";
+const transitions = { REQUESTED: ["APPROVED", "REJECTED"], APPROVED: ["RECEIVED"], RECEIVED: ["INSPECTED", "REJECTED"], INSPECTED: ["REPLACED"] };
 export default function Returns() {
   const [result, setResult] = useState(null);
   const [selected, setSelected] = useState(null);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
+  const [size, setSize] = useState(30);
+  const [error, setError] = useState("");
+  const [retry, setRetry] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [refundConfirm, setRefundConfirm] = useState(false);
   useEffect(() => {
     let active = true;
     orderService
-      .getReturns({ search, status, page: page - 1, size: 10 })
+      .getReturns({ search, status, page: page - 1, size })
       .then((data) => {
-        if (active) setResult(data);
-      });
+        if (active) { setResult(data); setError(""); }
+      }).catch((requestError) => { if (active) setError(requestError.message || "Returns could not be loaded."); });
     return () => {
       active = false;
     };
-  }, [search, status, page]);
+  }, [search, status, page, size, retry]);
   const replace = (item) => {
     setResult((current) => ({
       ...current,
@@ -37,10 +46,16 @@ export default function Returns() {
     setSelected(item);
   };
   async function update(nextStatus) {
-    replace(await orderService.updateReturnStatus(selected.id, nextStatus));
+    setBusy(true); setError("");
+    try { replace(await orderService.updateReturnStatus(selected.id, nextStatus)); }
+    catch (requestError) { setError(requestError.message || "The return status could not be updated."); }
+    finally { setBusy(false); }
   }
   async function refund() {
-    replace(await orderService.refundReturn(selected.id));
+    setBusy(true); setError("");
+    try { replace(await orderService.refundReturn(selected.id)); setRefundConfirm(false); }
+    catch (requestError) { setError(requestError.message || "The refund could not be submitted."); }
+    finally { setBusy(false); }
   }
   return (
     <AdminLayout permission={PERMISSIONS.ORDER_VIEW}>
@@ -81,7 +96,7 @@ export default function Returns() {
             ))}
           </select>
         </div>
-        {!result ? (
+        {error && !selected ? <ErrorState message={error} onRetry={() => setRetry((value) => value + 1)} /> : !result ? (
           <Loader label="Loading returns…" />
         ) : result.content.length === 0 ? (
           <EmptyState title="No return requests" />
@@ -131,6 +146,7 @@ export default function Returns() {
               pages={result.totalPages}
               onChange={setPage}
             />
+            <PageSizeControl value={size} onChange={(next) => { setSize(next); setPage(1); }} />
           </>
         )}
       </section>
@@ -149,19 +165,20 @@ export default function Returns() {
             {selected.status.replaceAll("_", " ")}.
           </p>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            {["APPROVED", "REJECTED", "RECEIVED", "INSPECTED", "REPLACED"].map(
+            {(transitions[selected.status] || []).map(
               (nextStatus) => (
                 <Button
                   key={nextStatus}
                   variant={nextStatus === "REJECTED" ? "danger" : "outline"}
+                  disabled={busy}
                   onClick={() => update(nextStatus)}
                 >
                   {nextStatus.replaceAll("_", " ")}
                 </Button>
               ),
             )}
-            {selected.status === "INSPECTED" ? (
-              <Button onClick={refund}>Send M-Pesa Refund</Button>
+            {["INSPECTED", "REFUND_PENDING"].includes(selected.status) ? (
+              <Button onClick={() => setRefundConfirm(true)} disabled={busy}>{selected.status === "REFUND_PENDING" ? "Retry M-Pesa Refund" : "Send M-Pesa Refund"}</Button>
             ) : null}
             <Button variant="dark" onClick={() => setSelected(null)}>
               Close
@@ -169,6 +186,8 @@ export default function Returns() {
           </div>
         </section>
       )}
+      {error && selected && <div role="alert" className={styles.errorFeedback}>{error}</div>}
+      <ConfirmDialog open={refundConfirm} title="Submit M-Pesa refund" message={`Send the eligible refund for ${selected?.orderNumber}? The amount is based on the recorded order item price and returned quantity.`} confirmLabel="Send refund" variant="primary" busy={busy} onCancel={() => setRefundConfirm(false)} onConfirm={refund} />
     </AdminLayout>
   );
 }

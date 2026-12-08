@@ -11,6 +11,7 @@ import EmptyState from "@/components/common/EmptyState";
 import ErrorState from "@/components/common/ErrorState";
 import PermissionGuard from "@/components/auth/PermissionGuard";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
+import PageSizeControl from "@/components/common/PageSizeControl";
 import { supplierService } from "@/services/supplierService";
 import { PERMISSIONS } from "@/config/permissions";
 import styles from "@/styles/Tables.module.css";
@@ -21,13 +22,14 @@ export default function Suppliers() {
     location: "",
   });
   const [page, setPage] = useState(1);
+  const [size, setSize] = useState(30);
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
   const [disable, setDisable] = useState(null);
   useEffect(() => {
     let active = true;
     supplierService
-      .getSuppliers({ ...filters, page: page - 1, size: 10 })
+      .getSuppliers({ ...filters, page: page - 1, size })
       .then((data) => {
         if (active) setResult(data);
       })
@@ -37,7 +39,7 @@ export default function Suppliers() {
     return () => {
       active = false;
     };
-  }, [filters, page]);
+  }, [filters, page, size]);
   const update = (key, value) => {
     setFilters((current) => ({ ...current, [key]: value }));
     setPage(1);
@@ -173,6 +175,7 @@ export default function Suppliers() {
               pages={result.totalPages}
               onChange={setPage}
             />
+            <PageSizeControl value={size} onChange={(next) => { setSize(next); setPage(1); }} />
           </>
         )}
       </section>

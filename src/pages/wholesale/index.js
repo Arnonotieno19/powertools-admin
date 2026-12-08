@@ -8,6 +8,7 @@ import Pagination from "@/components/common/Pagination";
 import Loader from "@/components/common/Loader";
 import EmptyState from "@/components/common/EmptyState";
 import ErrorState from "@/components/common/ErrorState";
+import PageSizeControl from "@/components/common/PageSizeControl";
 import { wholesaleService } from "@/services/wholesaleService";
 import { PERMISSIONS } from "@/config/permissions";
 import { formatCurrency } from "@/utils/format";
@@ -18,10 +19,11 @@ export default function Wholesale() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
+  const [size, setSize] = useState(30);
   useEffect(() => {
     let active = true;
     wholesaleService
-      .getApplications({ search, status, page: page - 1, size: 10 })
+      .getApplications({ search, status, page: page - 1, size })
       .then((data) => {
         if (active) setResult(data);
       })
@@ -31,7 +33,7 @@ export default function Wholesale() {
     return () => {
       active = false;
     };
-  }, [search, status, page]);
+  }, [search, status, page, size]);
   return (
     <AdminLayout permission={PERMISSIONS.WHOLESALE_VIEW}>
       <PageHeader
@@ -121,6 +123,7 @@ export default function Wholesale() {
               pages={result.totalPages}
               onChange={setPage}
             />
+            <PageSizeControl value={size} onChange={(next) => { setSize(next); setPage(1); }} />
           </>
         )}
       </section>

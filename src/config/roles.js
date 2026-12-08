@@ -5,6 +5,7 @@ export const ROLES = Object.freeze({
   ADMIN: "ADMIN",
   INVENTORY_STAFF: "INVENTORY_STAFF",
   ORDER_STAFF: "ORDER_STAFF",
+  WHOLESALE_ORDER_STAFF: "WHOLESALE_ORDER_STAFF",
 });
 
 export const ROLE_LABELS = {
@@ -12,6 +13,7 @@ export const ROLE_LABELS = {
   ADMIN: "Admin",
   INVENTORY_STAFF: "Inventory Staff",
   ORDER_STAFF: "Order Staff",
+  WHOLESALE_ORDER_STAFF: "Wholesale Order Staff",
 };
 
 export const ROLE_PERMISSIONS = {
@@ -67,4 +69,5 @@ export const ROLE_PERMISSIONS = {
     P.ORDER_NOTES_CREATE,
     P.REPORT_OPERATIONAL,
   ],
+  WHOLESALE_ORDER_STAFF: [P.WHOLESALE_ORDER_VIEW, P.WHOLESALE_ORDER_PROCESS],
 };

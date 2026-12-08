@@ -45,6 +45,13 @@
   display: grid;
   gap: 12px;
 }
+.rankList { display: grid; gap: 13px; margin-top: 16px; }
+.rankItem { min-width: 0; }
+.rankLabel { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 5px; font-size: 12px; }
+.rankLabel span { min-width: 0; overflow-wrap: anywhere; }
+.rankLabel strong { white-space: nowrap; }
+.rankTrack { height: 8px; background: #edf0f3; }
+.rankFill { height: 100%; background: var(--primary); min-width: 2px; }
 .row {
   display: flex;
   justify-content: space-between;
@@ -59,14 +66,24 @@
   gap: 8px;
   padding: 20px;
   background: linear-gradient(#fff, #fafafa);
+  overflow-x: auto;
 }
 .bar {
-  flex: 1;
+  flex: 0 0 14px;
   background: var(--primary);
-  min-width: 12px;
+  min-width: 14px;
 }
 .sensitive {
   border-left: 4px solid var(--primary);
+}
+.reportNote {
+  margin: -6px 0 16px;
+  padding: 10px 12px;
+  border-left: 3px solid var(--primary);
+  background: #fff8eb;
+  color: #6b5a35;
+  font-size: 12px;
+  line-height: 1.5;
 }
 @media (max-width: 900px) {
   .summary {
@@ -83,7 +100,7 @@
 }
 .filterBar {
   display: grid;
-  grid-template-columns: repeat(6, minmax(120px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   gap: 10px;
   background: #fff;
   border: 1px solid var(--border);
@@ -104,6 +121,13 @@
   border: 1px solid var(--border);
   background: #fff;
   padding: 0 8px;
+}
+.filterBar input[type="date"] {
+  height: 38px;
+  min-width: 0;
+  border: 1px solid var(--border);
+  padding: 0 8px;
+  background: #fff;
 }
 .reportTable {
   width: 100%;

@@ -3,13 +3,14 @@ import Button from "@/components/common/Button";
 import Input from "@/components/common/Input";
 import Select from "@/components/common/Select";
 import styles from "@/styles/Forms.module.css";
-const roles = ["ADMIN", "INVENTORY_STAFF", "ORDER_STAFF"];
+const roles = ["ADMIN", "INVENTORY_STAFF", "ORDER_STAFF", "WHOLESALE_ORDER_STAFF"];
 export default function StaffUserForm({
   initialValue = {},
   onSubmit,
   submitLabel = "Create Staff User",
   busy = false,
   inviteMode = false,
+  onCancel,
 }) {
   const [form, setForm] = useState({
     firstName: "",
@@ -51,7 +52,7 @@ export default function StaffUserForm({
           id="firstName"
           name="firstName"
           label="First Name"
-          autoComplete="given-name"
+          autoComplete={inviteMode ? "off" : "given-name"}
           value={form.firstName}
           onChange={change}
           required
@@ -60,7 +61,7 @@ export default function StaffUserForm({
           id="lastName"
           name="lastName"
           label="Last Name"
-          autoComplete="family-name"
+          autoComplete={inviteMode ? "off" : "family-name"}
           value={form.lastName}
           onChange={change}
           required
@@ -70,7 +71,7 @@ export default function StaffUserForm({
           name="email"
           type="email"
           label="Email"
-          autoComplete={inviteMode ? "off" : "email"}
+          autoComplete={inviteMode ? "new-password" : "email"}
           value={form.email}
           onChange={change}
           required
@@ -126,9 +127,7 @@ export default function StaffUserForm({
         <Button type="submit" disabled={busy || initialValue.role === "OWNER"}>
           {busy ? "Saving…" : submitLabel}
         </Button>
-        <Button href="/users" variant="outline">
-          Cancel
-        </Button>
+        {onCancel ? <Button type="button" onClick={onCancel} variant="outline">Cancel</Button> : <Button href="/users" variant="outline">Cancel</Button>}
       </div>
     </form>
   );

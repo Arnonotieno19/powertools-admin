@@ -8,8 +8,9 @@ import { PERMISSIONS, hasPermission } from "@/config/permissions";
 import { useAuthStore } from "@/store/authStore";
 import { catalogService } from "@/services/catalogService";
 import styles from "@/styles/Brands.module.css";
+import SEOFields from "@/components/catalog/SEOFields";
 
-const blankForm = { name: "", description: "", displayOrder: 1, active: true };
+const blankForm = { name: "", description: "", displayOrder: 1, active: true, slug: "", seoTitle: "", seoDescription: "", imageAltText: "" };
 
 function BrandEditor({
   mode,
@@ -28,6 +29,10 @@ function BrandEditor({
           description: brand.description || "",
           displayOrder: brand.displayOrder,
           active: brand.active,
+          slug: brand.slug || "",
+          seoTitle: brand.seoTitle || "",
+          seoDescription: brand.seoDescription || "",
+          imageAltText: brand.imageAltText || "",
         }
       : { ...blankForm, displayOrder: positions.at(-1) || 1 },
   );
@@ -107,6 +112,10 @@ function BrandEditor({
         description: form.description.trim(),
         displayOrder: Number(form.displayOrder),
         active: form.active,
+        slug: form.slug.trim() || null,
+        seoTitle: form.seoTitle,
+        seoDescription: form.seoDescription,
+        imageAltText: form.imageAltText,
         logoUrl:
           canManageImages && imageUrl.trim() !== (brand?.logoUrl || "") && !file
             ? imageUrl.trim() || null
@@ -319,6 +328,7 @@ function BrandEditor({
                 />
               </label>
             </div>
+              <SEOFields kind="brand" name={form.name} description={form.description} imageUrl={imageUrl || preview} values={form} onChange={setField} />
             {error && (
               <p className={styles.error} role="alert">
                 {error}
@@ -365,7 +375,7 @@ export default function BrandManager() {
       ),
     [user],
   );
-  const [pageSize, setPageSize] = usePageSizePreference("brandRowsPerPage", 10);
+  const [pageSize, setPageSize] = usePageSizePreference("brandRowsPerPage", 30);
   const [page, setPage] = useState(0);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");

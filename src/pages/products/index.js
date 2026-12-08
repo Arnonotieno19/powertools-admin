@@ -28,7 +28,7 @@ export default function Products() {
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = usePageSizePreference(
     "productRowsPerPage",
-    10,
+    30,
   );
   const [result, setResult] = useState(null);
   const [loadedKey, setLoadedKey] = useState("");
@@ -235,6 +235,7 @@ export default function Products() {
                     <th>Stock</th>
                     <th>Retail Price</th>
                     <th>Wholesale Price</th>
+                    <th>Wholesale MOQ</th>
                     <th>Status</th>
                     <th>Actions</th>
                   </tr>
@@ -263,6 +264,7 @@ export default function Products() {
                       <td>{product.stock}</td>
                       <td>{formatCurrency(product.retailPrice)}</td>
                       <td>{formatCurrency(product.wholesaleBasePrice)}</td>
+                      <td>{product.wholesaleEnabled ? `${product.minimumWholesaleQuantity || "—"} units` : "Not enabled"}</td>
                       <td>
                         <StatusBadge status={product.status} />
                       </td>
@@ -353,6 +355,10 @@ export default function Products() {
                     <div>
                       <dt>Wholesale price</dt>
                       <dd>{formatCurrency(product.wholesaleBasePrice)}</dd>
+                    </div>
+                    <div>
+                      <dt>Wholesale minimum</dt>
+                      <dd>{product.wholesaleEnabled ? `${product.minimumWholesaleQuantity || "—"} units` : "Not enabled"}</dd>
                     </div>
                     <div>
                       <dt>Stock</dt>

@@ -3,6 +3,7 @@ import { useRouter } from "next/router";
 import Link from "next/link";
 import AdminLayout from "@/components/layout/AdminLayout";
 import PageHeader from "@/components/common/PageHeader";
+import Button from "@/components/common/Button";
 import SearchInput from "@/components/common/SearchInput";
 import StatusBadge from "@/components/common/StatusBadge";
 import Pagination from "@/components/common/Pagination";
@@ -12,6 +13,9 @@ import ErrorState from "@/components/common/ErrorState";
 import { orderService } from "@/services/orderService";
 import { PERMISSIONS } from "@/config/permissions";
 import styles from "@/styles/Tables.module.css";
+import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
+import { fetchAllFiltered, downloadXlsx, downloadPdf, exportMetadata } from "@/utils/dataExport";
+import { downloadCsv } from "@/utils/csv";
 
 const statuses = [
   "PENDING_PAYMENT",
@@ -22,25 +26,37 @@ const statuses = [
   "SHIPPED",
   "DELIVERED",
   "CANCELLED",
-  "RETURN_REQUESTED",
-  "RETURNED",
 ];
 export default function Orders() {
   const router = useRouter();
   const routeStatus =
     typeof router.query.status === "string" ? router.query.status : "";
+  const deliveryView = router.pathname === "/orders/deliveries" || router.query.view === "deliveries";
   const [search, setSearch] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [paymentStatus, setPaymentStatus] = useState("");
+  const [orderType, setOrderType] = useState("");
+  const [customerAccountType, setCustomerAccountType] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [size, setSize] = useState(30);
+  const [retry, setRetry] = useState(0);
   const [statusOverride, setStatus] = useState(null);
   const [page, setPage] = useState(1);
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
-  const status = statusOverride ?? routeStatus;
+  const [exportBusy, setExportBusy] = useState(false);
+  const status = statusOverride ?? (deliveryView && !["READY_FOR_DISPATCH", "SHIPPED", "DELIVERED"].includes(routeStatus) ? "" : routeStatus);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSearchQuery(search.trim()), 300);
+    return () => window.clearTimeout(timer);
+  }, [search]);
   useEffect(() => {
     let active = true;
-    orderService
-      .getOrders({ search, status, page: page - 1, size: 10 })
+    (deliveryView ? orderService.getDeliveries : orderService.getOrders)
+      .call(orderService, { search: searchQuery, status, paymentStatus, orderType, customerAccountType, from, to, page: page - 1, size })
       .then((data) => {
-        if (active) setResult(data);
+        if (active) { setResult(data); setError(""); }
       })
       .catch((err) => {
         if (active) setError(err.message);
@@ -48,13 +64,41 @@ export default function Orders() {
     return () => {
       active = false;
     };
-  }, [search, status, page]);
+  }, [searchQuery, status, paymentStatus, orderType, customerAccountType, from, to, page, size, retry, deliveryView]);
+  const resetFilters = () => {
+    setSearch("");
+    setSearchQuery("");
+    setStatus("");
+    setPaymentStatus("");
+    setOrderType("");
+    setCustomerAccountType("");
+    setFrom("");
+    setTo("");
+    setPage(1);
+  };
+  const exportColumns = [["orderNumber", "Order"], ["customer", "Customer"], ["customerAccountType", "Customer account type"], ["phone", "Phone"], ["type", "Order classification"], ["items", "Item quantity"], ["date", "Date"], ["paymentStatus", "Payment status"], ["status", "Fulfilment status"], ["delivery", "Delivery"], ["total", "Total KES"]];
+  async function exportAll(format) {
+    setExportBusy(true);
+    try {
+      const filters = { search: searchQuery, status, paymentStatus, orderType, customerAccountType, from, to };
+      const records = await fetchAllFiltered(orderService.getOrders, filters);
+      const metadata = exportMetadata(filters);
+      if (format === "xlsx") await downloadXlsx("wajuzi-orders-filtered.xlsx", "Orders", exportColumns, records, metadata);
+      else if (format === "pdf") downloadPdf("wajuzi-orders-filtered.pdf", "Orders", exportColumns, records, metadata);
+      else downloadCsv("wajuzi-orders-filtered.csv", [["Order", "Customer", "Customer account type", "Phone", "Order classification", "Item quantity", "Date", "Payment status", "Fulfilment status", "Delivery", "Total KES"], ...records.map(order => [order.orderNumber, order.customer, order.customerAccountType, order.phone, order.type, order.items, order.date, order.paymentStatus, order.status, order.delivery, order.total])]);
+    } catch (e) { setError(e.message || "The complete filtered order export failed."); }
+    finally { setExportBusy(false); }
+  }
   return (
     <AdminLayout permission={PERMISSIONS.ORDER_VIEW}>
       <PageHeader
-        title="Orders"
-        description="Process retail and wholesale orders through fulfilment."
-      />
+        title={deliveryView ? "Deliveries" : "Orders"}
+        description={deliveryView ? "Track orders ready for dispatch, in transit and delivered." : "Process retail and wholesale orders through fulfilment."}
+      >
+        <Button variant="outline" disabled={!result?.totalElements || exportBusy} onClick={() => exportAll("csv")}>{exportBusy ? "Preparing export…" : "Export filtered CSV"}</Button>
+        <Button variant="outline" disabled={!result?.totalElements || exportBusy} onClick={() => exportAll("xlsx")}>Export XLSX</Button>
+        <Button variant="outline" disabled={!result?.totalElements || exportBusy} onClick={() => exportAll("pdf")}>Export PDF</Button>
+      </PageHeader>
       <section className={styles.panel}>
         <div className={styles.toolbar}>
           <SearchInput
@@ -74,13 +118,22 @@ export default function Orders() {
             }}
           >
             <option value="">All statuses</option>
-            {statuses.map((item) => (
+            {(deliveryView ? ["READY_FOR_DISPATCH", "SHIPPED", "DELIVERED"] : statuses).map((item) => (
               <option key={item}>{item}</option>
             ))}
           </select>
+          <select className={styles.select} value={paymentStatus} aria-label="Payment status" onChange={(e) => { setPaymentStatus(e.target.value); setPage(1); }}>
+            <option value="">All payment statuses</option>
+            {["PENDING", "INITIATED", "PAID", "FAILED", "CANCELLED"].map((item) => <option key={item}>{item}</option>)}
+          </select>
+          {!deliveryView && <select className={styles.select} value={orderType} aria-label="Order classification" onChange={(e) => { setOrderType(e.target.value); setPage(1); }}><option value="">All classifications</option>{["RETAIL", "WHOLESALE", "MIXED"].map((item) => <option key={item} value={item}>{item === "MIXED" ? "Mixed" : item === "WHOLESALE" ? "Wholesale" : "Retail"}</option>)}</select>}
+          {!deliveryView && <select className={styles.select} value={customerAccountType} aria-label="Customer account type" onChange={(e) => { setCustomerAccountType(e.target.value); setPage(1); }}><option value="">All customer types</option><option value="RETAIL">Retail customer</option><option value="WHOLESALE">Wholesale customer</option></select>}
+          <label className={styles.dateFilter}>From <input type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} /></label>
+          <label className={styles.dateFilter}>To <input type="date" min={from || undefined} value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} /></label>
+          <button type="button" className={styles.action} onClick={resetFilters}>Reset filters</button>
         </div>
         {error ? (
-          <ErrorState message={error} />
+          <ErrorState message={error} onRetry={() => setRetry((value) => value + 1)} />
         ) : !result ? (
           <Loader label="Loading orders…" />
         ) : result.content.length === 0 ? (
@@ -93,6 +146,7 @@ export default function Orders() {
                   <tr>
                     <th>Order</th>
                     <th>Customer</th>
+                    <th>Account type</th>
                     <th>Type</th>
                     <th>Items</th>
                     <th>Date</th>
@@ -113,8 +167,9 @@ export default function Orders() {
                         {order.customer}
                         <div className={styles.muted}>{order.phone}</div>
                       </td>
+                      <td>{order.customerAccountType === "WHOLESALE" ? "Wholesale" : "Retail"}</td>
                       <td>
-                        {order.type === "WHOLESALE" ? "Wholesale" : "Retail"}
+                        {order.type === "MIXED" ? "Mixed" : order.type === "WHOLESALE" ? "Wholesale" : "Retail"}
                       </td>
                       <td>{order.items}</td>
                       <td>{order.date}</td>
@@ -128,10 +183,10 @@ export default function Orders() {
                       <td>{order.assignedStaff}</td>
                       <td>
                         <Link
-                          className={styles.action}
+                          className={`${styles.action} ${styles.viewOrder}`}
                           href={`/orders/${order.id}`}
                         >
-                          View Details
+                          <VisibilityOutlinedIcon fontSize="small" /> View Details
                         </Link>
                       </td>
                     </tr>
@@ -142,6 +197,9 @@ export default function Orders() {
             <div className={styles.summary}>
               {result.totalElements} orders · Page {result.page + 1} of{" "}
               {result.totalPages}
+            </div>
+            <div className={styles.toolbar}>
+              <label className={styles.dateFilter}>Rows per page <select className={styles.select} value={size} onChange={(event) => { setSize(Number(event.target.value)); setPage(1); }}><option value={30}>30</option><option value={50}>50</option><option value={75}>75</option></select></label>
             </div>
             <Pagination
               page={page}

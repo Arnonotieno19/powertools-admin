@@ -5,6 +5,7 @@ import Button from "@/components/common/Button";
 import SearchInput from "@/components/common/SearchInput";
 import StatusBadge from "@/components/common/StatusBadge";
 import Pagination from "@/components/common/Pagination";
+import PageSizeControl from "@/components/common/PageSizeControl";
 import Loader from "@/components/common/Loader";
 import EmptyState from "@/components/common/EmptyState";
 import PermissionGuard from "@/components/auth/PermissionGuard";
@@ -16,19 +17,20 @@ export default function Transfers() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
+  const [size, setSize] = useState(30);
   const [result, setResult] = useState(null);
   const [receiving, setReceiving] = useState(null);
   useEffect(() => {
     let active = true;
     warehouseService
-      .getTransfers({ search, status, page: page - 1, size: 10 })
+      .getTransfers({ search, status, page: page - 1, size })
       .then((data) => {
         if (active) setResult(data);
       });
     return () => {
       active = false;
     };
-  }, [search, status, page]);
+  }, [search, status, page, size]);
   async function confirmReceive() {
     const updated = await warehouseService.receiveTransfer(receiving.id);
     setResult((current) => ({
@@ -43,7 +45,7 @@ export default function Transfers() {
     <AdminLayout permission={PERMISSIONS.TRANSFER_VIEW}>
       <PageHeader
         title="Warehouse Transfers"
-        description="Track stock moving between ToolMart locations."
+        description="Track stock moving between Wajuzi Power Tools locations."
       >
         <PermissionGuard permission={PERMISSIONS.TRANSFER_CREATE}>
           <Button href="/warehouses/transfers/new">Create Transfer</Button>
@@ -138,6 +140,7 @@ export default function Transfers() {
               pages={result.totalPages}
               onChange={setPage}
             />
+            <PageSizeControl value={size} onChange={(next) => { setSize(next); setPage(1); }} />
           </>
         )}
       </section>

@@ -9,6 +9,7 @@ import { PERMISSIONS, hasPermission } from "@/config/permissions";
 import { catalogService } from "@/services/catalogService";
 import { useAuthStore } from "@/store/authStore";
 import styles from "@/styles/Categories.module.css";
+import SEOFields from "@/components/catalog/SEOFields";
 
 const emptyForm = {
   name: "",
@@ -17,6 +18,10 @@ const emptyForm = {
   sortOrder: 0,
   active: true,
   imageUrl: "",
+  slug: "",
+  seoTitle: "",
+  seoDescription: "",
+  imageAltText: "",
 };
 
 function Icon({ name }) {
@@ -106,6 +111,10 @@ function CategoryDialog({
           sortOrder: category.sortOrder ?? 0,
           active: Boolean(category.active),
           imageUrl: category.imageUrl || "",
+          slug: category.slug || "",
+          seoTitle: category.seoTitle || "",
+          seoDescription: category.seoDescription || "",
+          imageAltText: category.imageAltText || "",
         }
       : { ...emptyForm, sortOrder: parents.filter((item) => !item.parentId).length + 1, active: canEnable },
   );
@@ -179,6 +188,10 @@ function CategoryDialog({
           canManageImages && form.imageUrl.trim() !== (category?.imageUrl || "")
             ? form.imageUrl.trim() || null
             : null,
+        slug: form.slug.trim() || null,
+        seoTitle: form.seoTitle,
+        seoDescription: form.seoDescription,
+        imageAltText: form.imageAltText,
       };
       let saved;
       if (mode === "edit") {
@@ -376,6 +389,7 @@ function CategoryDialog({
                 </div>
               )}
             </div>
+            <SEOFields kind="category" name={form.name} description={form.description} imageUrl={form.imageUrl || previewUrl} values={form} onChange={set} />
             {mode === "create" && <section className={styles.subcategoryEditor}>
               <div className={styles.subcategoryEditorHeader}><div><h3>Subcategories</h3><small>{subcategories.length} pending</small></div><button className={styles.secondaryButton} type="button" onClick={() => setSubcategories((current) => [...current, { name: "", description: "", active: canEnable }])}><Icon name="plus" /> Add subcategory</button></div>
               {subcategories.length ? <div className={styles.subcategoryDraftList}>{subcategories.map((child, index) => <div className={styles.subcategoryDraft} key={index}><div className={styles.subcategoryDraftTitle}><b>Subcategory {index + 1}</b><button aria-label={`Remove subcategory ${index + 1}`} type="button" onClick={() => setSubcategories((current) => current.filter((_, childIndex) => childIndex !== index))}>×</button></div><label className={styles.field}>Subcategory name *<input required value={child.name} onChange={(event) => setSubcategories((current) => current.map((item, childIndex) => childIndex === index ? { ...item, name: event.target.value } : item))} /></label><label className={styles.field}>Description<textarea rows={2} value={child.description} onChange={(event) => setSubcategories((current) => current.map((item, childIndex) => childIndex === index ? { ...item, description: event.target.value } : item))} /></label><label className={styles.activeToggle}><span><b>Active</b><small>Available to the storefront.</small></span><input type="checkbox" checked={child.active} disabled={child.active ? !canDisable : !canEnable} onChange={(event) => setSubcategories((current) => current.map((item, childIndex) => childIndex === index ? { ...item, active: event.target.checked } : item))} /></label></div>)}</div> : <p className={styles.subcategoryEmpty}>No subcategories added. You can create them later.</p>}
@@ -517,7 +531,7 @@ export default function CategoryManager() {
   const [status, setStatus] = useState("all");
   const [hierarchy, setHierarchy] = useState("top");
   const [page, setPage] = useState(0);
-  const [size, setSize] = usePageSizePreference("categoryRowsPerPage", 10);
+  const [size, setSize] = usePageSizePreference("categoryRowsPerPage", 30);
   const [dialog, setDialog] = useState(null);
   const [pending, setPending] = useState(null);
   const [working, setWorking] = useState(false);

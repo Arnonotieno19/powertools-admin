@@ -34,6 +34,12 @@ export const wholesaleService = {
           wholesaleApplications.find((item) => String(item.id) === String(id)),
         )
       : api.get(`/admin/wholesale-applications/${id}`),
+  getQuotations(params = {}) {
+    return api.get(`/admin/wholesale-applications/quotations?${new URLSearchParams(params)}`);
+  },
+  updateQuotationStatus(id, status) {
+    return api.patch(`/admin/wholesale-applications/quotations/${id}/status`, { status });
+  },
   updateStatus: (id, status, pricingTier = null) => {
     if (!useMocks)
       return api.patch(`/admin/wholesale-applications/${id}`, {

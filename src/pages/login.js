@@ -8,7 +8,8 @@ import styles from "@/styles/Auth.module.css";
 
 export default function Login() {
   const router = useRouter();
-  const { setAuth, isAuthenticated, hasHydrated } = useAuthStore();
+  const { setAuth, isAuthenticated, hasHydrated, user } = useAuthStore();
+  const defaultLanding = user?.role === "WHOLESALE_ORDER_STAFF" ? "/wholesale/orders" : "/";
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
@@ -17,9 +18,9 @@ export default function Login() {
   useEffect(() => {
     if (hasHydrated && isAuthenticated)
       router.replace(
-        typeof router.query.redirect === "string" ? router.query.redirect : "/",
+        typeof router.query.redirect === "string" ? router.query.redirect : defaultLanding,
       );
-  }, [hasHydrated, isAuthenticated, router]);
+  }, [hasHydrated, isAuthenticated, router, defaultLanding]);
   async function submit(event) {
     event.preventDefault();
     setError("");
@@ -32,7 +33,7 @@ export default function Login() {
       const response = await authService.login(identifier, password);
       setAuth(response);
       await router.push(
-        typeof router.query.redirect === "string" ? router.query.redirect : "/",
+        typeof router.query.redirect === "string" ? router.query.redirect : (response.user?.role === "WHOLESALE_ORDER_STAFF" ? "/wholesale/orders" : "/"),
       );
     } catch (err) {
       setError(err.message);
@@ -58,7 +59,7 @@ export default function Login() {
         </Link>
         <section className={styles.card}>
           <h1>Sign in</h1>
-          <p className={styles.subtitle}>Sign in to access ToolMart Admin.</p>
+          <p className={styles.subtitle}>Sign in to access Wajuzi Power Tools Admin.</p>
           {router.query.invited === "1" && (
             <div className={styles.success} role="status">
               Your invitation is complete. Sign in with your new password.

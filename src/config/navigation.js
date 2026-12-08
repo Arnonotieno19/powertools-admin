@@ -133,7 +133,7 @@ export const navigation = [
   },
   {
     label: "Deliveries",
-    href: "/orders?view=deliveries",
+    href: "/orders/deliveries",
     icon: DeliveryDiningOutlinedIcon,
     permission: P.ORDER_VIEW,
   },
@@ -147,10 +147,11 @@ export const navigation = [
   },
   {
     label: "Quotations",
-    href: "/wholesale?view=quotations",
+    href: "/wholesale/quotations",
     icon: RequestQuoteOutlinedIcon,
     permission: P.WHOLESALE_VIEW,
   },
+  { label: "Wholesale Orders", href: "/wholesale/orders", icon: ShoppingCartOutlinedIcon, permission: P.WHOLESALE_ORDER_VIEW },
 
   {
     section: "Procurement",

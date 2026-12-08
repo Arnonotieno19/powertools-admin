@@ -9,9 +9,19 @@ const paginate = (rows, page = 0, size = 10) => ({
   totalPages: Math.max(1, Math.ceil(rows.length / size)),
 });
 export const orderService = {
+  getWholesaleOrders(params = {}) {
+    const query = new URLSearchParams(Object.entries(params).filter(([, value]) => value !== "" && value != null));
+    return api.get(`/admin/wholesale-orders?${query}`);
+  },
+  getWholesaleOrder(id) { return api.get(`/admin/wholesale-orders/${id}`); },
+  updateWholesaleStatus(id, status, note) { return api.patch(`/admin/wholesale-orders/${id}/status`, { status, note }); },
+  updateWholesaleDelivery(id, payload) { return api.patch(`/admin/wholesale-orders/${id}/delivery`, payload); },
+  addWholesaleNote(id, message) { return api.post(`/admin/wholesale-orders/${id}/notes`, { message }); },
   getOrders(params = {}) {
-    if (!useMocks)
-      return api.get(`/admin/orders?${new URLSearchParams(params)}`);
+    if (!useMocks) {
+      const query = Object.fromEntries(Object.entries(params).filter(([, value]) => value !== "" && value != null));
+      return api.get(`/admin/orders?${new URLSearchParams(query)}`);
+    }
     const { search = "", status = "", page = 0, size = 10 } = params;
     const query = search.toLowerCase();
     const rows = orders.filter(
@@ -23,6 +33,10 @@ export const orderService = {
         (!status || order.status === status),
     );
     return Promise.resolve(paginate(rows, Number(page), Number(size)));
+  },
+  getDeliveries(params = {}) {
+    const query = new URLSearchParams(Object.entries(params).filter(([, value]) => value !== "" && value != null));
+    return api.get(`/admin/orders/deliveries?${query}`);
   },
   getOrder: (id) =>
     useMocks

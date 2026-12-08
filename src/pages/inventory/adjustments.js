@@ -35,7 +35,7 @@ export default function Adjustments() {
   const [warehouse, setWarehouse] = useState("");
   const [state, setState] = useState("");
   const [page, setPage] = useState(0);
-  const [pageSize, setPageSize] = usePageSizePreference("adjustmentRowsPerPage", 10);
+  const [pageSize, setPageSize] = usePageSizePreference("adjustmentRowsPerPage", 30);
   const [result, setResult] = useState(null);
   const [summary, setSummary] = useState(null);
   const [warehouses, setWarehouses] = useState([]);

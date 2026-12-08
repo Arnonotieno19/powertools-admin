@@ -90,6 +90,12 @@ export default function OrderDetail() {
         ? "PAYMENT_CONFIRMED"
         : order?.status;
   const currentIndex = Math.max(0, stages.indexOf(normalizedCurrent));
+  const lines = order?.orderItems || [];
+  const retailSubtotal = lines.filter((item) => item.purchaseMode !== "WHOLESALE").reduce((total, item) => total + Number(item.unitPrice || 0) * Number(item.quantity || 0), 0);
+  const wholesaleSubtotal = lines.filter((item) => item.purchaseMode === "WHOLESALE").reduce((total, item) => total + Number(item.unitPrice || 0) * Number(item.quantity || 0), 0);
+  const productSubtotal = retailSubtotal + wholesaleSubtotal;
+  const retailDiscount = productSubtotal ? Number(order?.discount || 0) * retailSubtotal / productSubtotal : 0;
+  const wholesaleDiscount = Number(order?.discount || 0) - retailDiscount;
   return (
     <AdminLayout permission={PERMISSIONS.ORDER_VIEW}>
       <PageHeader
@@ -113,10 +119,8 @@ export default function OrderDetail() {
                   ["Placed Date", order.date],
                   ["Customer", order.customer],
                   ["Phone", order.phone],
-                  [
-                    "Customer Type",
-                    order.type === "WHOLESALE" ? "Wholesale" : "Retail",
-                  ],
+                    ["Customer Account Type", order.customerAccountType === "WHOLESALE" ? "Wholesale" : "Retail"],
+                    ["Order Classification", order.type === "MIXED" ? "Mixed retail and wholesale" : order.type === "WHOLESALE" ? "Wholesale" : "Retail"],
                   ["Delivery Method", order.delivery],
                   ["Delivery Address", order.address],
                 ].map(([key, value]) => (
@@ -134,6 +138,7 @@ export default function OrderDetail() {
                       <th>Image</th>
                       <th>SKU</th>
                       <th>Product</th>
+                      <th>Purchasing Mode</th>
                       <th>Quantity</th>
                       <th>Unit Price</th>
                       <th>Line Total</th>
@@ -141,7 +146,7 @@ export default function OrderDetail() {
                   </thead>
                   <tbody>
                     {order.orderItems.map((item) => (
-                      <tr key={item.variantId}>
+                      <tr key={`${item.variantId}-${item.purchaseMode || "RETAIL"}`}>
                         <td>
                           <span className={orderStyles.productImage}>🛠</span>
                         </td>
@@ -149,6 +154,7 @@ export default function OrderDetail() {
                           <strong>{item.sku}</strong>
                         </td>
                         <td>{item.name}</td>
+                        <td>{item.purchaseMode === "WHOLESALE" ? "Wholesale" : "Retail"}</td>
                         <td>{item.quantity}</td>
                         <td>{formatCurrency(item.unitPrice)}</td>
                         <td>
@@ -159,6 +165,17 @@ export default function OrderDetail() {
                   </tbody>
                 </table>
               </div>
+              <section className={orderStyles.financialSummary} aria-label="Order financial summary">
+                <h3>Financial Summary</h3>
+                <div><span>Retail product subtotal</span><strong>{formatCurrency(retailSubtotal)}</strong></div>
+                <div><span>Wholesale product subtotal</span><strong>{formatCurrency(wholesaleSubtotal)}</strong></div>
+                <div><span>Retail allocated discount</span><strong>-{formatCurrency(retailDiscount)}</strong></div>
+                <div><span>Wholesale allocated discount</span><strong>-{formatCurrency(wholesaleDiscount)}</strong></div>
+                <div><span>Tax</span><strong>{formatCurrency(order.tax || 0)}</strong></div>
+                <div><span>Delivery</span><strong>{formatCurrency(order.deliveryFee || 0)}</strong></div>
+                <div><span>Order total</span><strong>{formatCurrency(order.total)}</strong></div>
+                <div><span>Amount paid</span><strong>{formatCurrency(order.paymentStatus === "PAID" ? order.total : 0)}</strong></div>
+              </section>
               <div
                 style={{
                   display: "flex",

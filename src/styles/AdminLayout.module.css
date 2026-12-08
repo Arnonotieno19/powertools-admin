@@ -326,12 +326,13 @@
   padding: 0 14px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
+  gap: 10px;
   border: 0;
   background: #fff;
   color: var(--text);
   text-align: left;
-  font-size: 11px;
+  font-size: 13px;
 }
 .accountAction:hover,
 .accountLogout:hover {
@@ -342,6 +343,7 @@
   cursor: not-allowed;
 }
 .disabledAccountAction span {
+  margin-left: auto;
   color: #9299a0;
   font-size: 9px;
 }

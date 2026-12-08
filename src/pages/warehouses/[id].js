@@ -6,6 +6,7 @@ import Button from "@/components/common/Button";
 import SearchInput from "@/components/common/SearchInput";
 import StatusBadge from "@/components/common/StatusBadge";
 import Pagination from "@/components/common/Pagination";
+import PageSizeControl from "@/components/common/PageSizeControl";
 import Loader from "@/components/common/Loader";
 import ErrorState from "@/components/common/ErrorState";
 import EmptyState from "@/components/common/EmptyState";
@@ -18,6 +19,7 @@ export default function WarehouseDetail() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
+  const [size, setSize] = useState(30);
   const [warehouse, setWarehouse] = useState(null);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -28,7 +30,7 @@ export default function WarehouseDetail() {
         search,
         status,
         page: page - 1,
-        size: 10,
+        size,
       })
       .then((data) => {
         if (active) {
@@ -42,7 +44,7 @@ export default function WarehouseDetail() {
     return () => {
       active = false;
     };
-  }, [router.isReady, router.query.id, search, status, page]);
+  }, [router.isReady, router.query.id, search, status, page, size]);
   return (
     <AdminLayout permission={PERMISSIONS.WAREHOUSE_VIEW}>
       <PageHeader
@@ -165,6 +167,7 @@ export default function WarehouseDetail() {
                   pages={warehouse.inventory.totalPages}
                   onChange={setPage}
                 />
+                <PageSizeControl value={size} onChange={(next) => { setSize(next); setPage(1); }} />
               </>
             )}
           </section>

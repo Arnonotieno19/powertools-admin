@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 
-const allowedSizes = new Set([10, 25, 50, 100]);
+const allowedSizes = new Set([30, 50, 75]);
 
-export default function usePageSizePreference(key, initialSize = 10) {
+export default function usePageSizePreference(key, initialSize = 30) {
   const [pageSize, setPageSize] = useState(initialSize);
 
   useEffect(() => {

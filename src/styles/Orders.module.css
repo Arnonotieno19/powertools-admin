@@ -116,6 +116,20 @@
   display: grid;
   place-items: center;
 }
+.financialSummary {
+  max-width: 520px;
+  margin: 20px 0 0 auto;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+.financialSummary h3 { margin: 0 0 8px; }
+.financialSummary div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
 .confirmOverlay {
   position: fixed;
   inset: 0;

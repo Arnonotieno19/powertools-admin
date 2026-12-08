@@ -8,6 +8,7 @@ import { useAuthStore } from "@/store/authStore";
 import CatalogActionButton from "@/components/catalog/CatalogActionButton";
 import { productService } from "@/services/productService";
 import styles from "@/styles/Forms.module.css";
+import SEOFields from "@/components/catalog/SEOFields";
 
 const blank = {
   name: "",
@@ -21,6 +22,8 @@ const blank = {
   fullDescription: "",
   retailPrice: "",
   wholesaleBasePrice: "",
+  wholesaleEnabled: false,
+  minimumWholesaleQuantity: 2,
   costPrice: "",
   vat: 16,
   warranty: "12 months",
@@ -29,6 +32,10 @@ const blank = {
   featured: false,
   specifications: [{ attribute: "", value: "" }],
   images: [],
+  slug: "",
+  seoTitle: "",
+  seoDescription: "",
+  imageAltText: "",
 };
 
 export default function ProductForm({
@@ -49,6 +56,8 @@ export default function ProductForm({
       ? {
           ...blank,
           ...product,
+          wholesaleEnabled: Number(product.wholesaleBasePrice) > 0 || product.wholesaleEnabled === true,
+          minimumWholesaleQuantity: product.minimumWholesaleQuantity || 2,
           categoryId: product.categoryId ? String(product.categoryId) : "",
           subcategoryId: product.subcategoryId ? String(product.subcategoryId) : "",
           images: Array.isArray(product.images) ? product.images : blank.images,
@@ -138,7 +147,9 @@ export default function ProductForm({
         subcategory: subcategories.find((item) => String(item.id) === String(form.subcategoryId))?.name || "",
         subcategoryId: form.subcategoryId ? Number(form.subcategoryId) : undefined,
         retailPrice: Number(form.retailPrice),
-        wholesaleBasePrice: Number(form.wholesaleBasePrice),
+        wholesaleBasePrice: form.wholesaleEnabled ? Number(form.wholesaleBasePrice) : null,
+        wholesaleEnabled: Boolean(form.wholesaleEnabled),
+        minimumWholesaleQuantity: form.wholesaleEnabled ? Number(form.minimumWholesaleQuantity) : undefined,
         costPrice: form.costPrice ? Number(form.costPrice) : undefined,
         vat: Number(form.vat),
         weight: form.weight ? Number(form.weight) : undefined,
@@ -235,15 +246,35 @@ export default function ProductForm({
           value={form.retailPrice}
           onChange={(e) => update("retailPrice", e.target.value)}
         />
-        <Input
-          id="wholesaleBasePrice"
-          label="Wholesale Base Price (KES)"
-          type="number"
-          min="0"
-          required
-          value={form.wholesaleBasePrice}
-          onChange={(e) => update("wholesaleBasePrice", e.target.value)}
-        />
+        <label className={styles.checkbox}>
+          <input type="checkbox" checked={Boolean(form.wholesaleEnabled)} onChange={(e) => update("wholesaleEnabled", e.target.checked)} />
+          <span>Enable wholesale purchasing</span>
+        </label>
+        {form.wholesaleEnabled ? <>
+          <Input
+            id="wholesaleBasePrice"
+            label="Wholesale Unit Price (KES)"
+            type="number"
+            min="0.01"
+            step="0.01"
+            required
+            value={form.wholesaleBasePrice}
+            onChange={(e) => update("wholesaleBasePrice", e.target.value)}
+          />
+          <div>
+            <Input
+              id="minimumWholesaleQuantity"
+              label="Minimum Wholesale Order Quantity"
+              type="number"
+              min="1"
+              step="1"
+              required
+              value={form.minimumWholesaleQuantity}
+              onChange={(e) => update("minimumWholesaleQuantity", e.target.value.replace(/[^0-9]/g, ""))}
+            />
+            <small>The minimum number of units a customer must purchase to qualify for wholesale pricing.</small>
+          </div>
+        </> : null}
         <PermissionGuard permission={PERMISSIONS.REPORT_FINANCIAL}>
           <Input
             id="costPrice"
@@ -452,6 +483,7 @@ export default function ProductForm({
           ))}
         </div>
       </section>
+      <SEOFields kind="product" name={form.name} brand={brands.find((item) => item.value === form.brand)?.label || form.brand} description={form.shortDescription} imageUrl={form.images.find((item) => item.url)?.url || ""} values={form} onChange={update} />
       <div className={styles.formActions}>
         <CatalogActionButton
           action={product ? "save" : "create"}

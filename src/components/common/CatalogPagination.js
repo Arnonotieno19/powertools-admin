@@ -41,7 +41,7 @@ export default function CatalogPagination({
       count={count}
       page={page}
       rowsPerPage={rowsPerPage}
-      rowsPerPageOptions={[10, 25, 50, 100]}
+      rowsPerPageOptions={[30, 50, 75]}
       onPageChange={onPageChange}
       onRowsPerPageChange={onRowsPerPageChange}
       labelRowsPerPage="Rows per page"

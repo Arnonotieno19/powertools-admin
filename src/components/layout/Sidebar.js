@@ -13,6 +13,7 @@ export default function Sidebar() {
   const user = useAuthStore((s) => s.user);
   const { sidebarOpen, setSidebarOpen } = useUiStore();
   const initials = `${user?.firstName?.[0] || ""}${user?.lastName?.[0] || ""}`;
+  const homeHref = user?.role === "WHOLESALE_ORDER_STAFF" ? "/wholesale/orders" : "/";
   const items = navigation.filter((item) =>
     hasPermission(user, item.permission),
   );
@@ -51,7 +52,7 @@ export default function Sidebar() {
       <aside className={`${styles.sidebar} ${sidebarOpen ? styles.sidebarOpen : ""}`}>
         <div className={styles.brandWrap}>
           <Link
-            href="/"
+            href={homeHref}
             className={styles.brand}
             onClick={() => setSidebarOpen(false)}
             aria-label="Wajuzi admin home"

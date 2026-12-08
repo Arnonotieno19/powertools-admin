@@ -261,7 +261,7 @@ export default function Movements() {
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = usePageSizePreference(
     "stockMovementRowsPerPage",
-    10,
+    30,
   );
   const [result, setResult] = useState(null);
   const [summary, setSummary] = useState(null);

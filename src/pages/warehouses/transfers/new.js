@@ -7,7 +7,7 @@ export default function NewTransfer() {
     <AdminLayout permission={PERMISSIONS.TRANSFER_CREATE}>
       <PageHeader
         title="Create Warehouse Transfer"
-        description="Move available stock between ToolMart locations with paired movement records."
+        description="Move available stock between Wajuzi Power Tools locations with paired movement records."
       />
       <TransferWizard />
     </AdminLayout>
