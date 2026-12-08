@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/router";
 import AdminLayout from "@/components/layout/AdminLayout";
 import PageHeader from "@/components/common/PageHeader";
 import Button from "@/components/common/Button";
@@ -13,6 +14,7 @@ import { userService } from "@/services/userService";
 import { PERMISSIONS } from "@/config/permissions";
 import styles from "@/styles/Tables.module.css";
 export default function Users() {
+  const router = useRouter();
   const [filters, setFilters] = useState({ search: "", role: "", status: "" });
   const [page, setPage] = useState(1);
   const [result, setResult] = useState(null);
@@ -46,10 +48,13 @@ export default function Users() {
         ),
       }));
     } else {
-      await userService.resetPassword(pending.user.id);
-      setNotice(
-        `A temporary password reset was prepared for ${pending.user.name}.`,
-      );
+      if (pending.type === "invite") {
+        await userService.resendInvitation(pending.user.id);
+        setNotice(`Invitation queued for ${pending.user.name}.`);
+      } else {
+        await userService.resetPassword(pending.user.id);
+        setNotice(`A password reset was prepared for ${pending.user.name}.`);
+      }
     }
     setPending(null);
   }
@@ -61,7 +66,7 @@ export default function Users() {
       >
         <Button href="/users/new">+ Add Staff User</Button>
       </PageHeader>
-      {notice && <div className={styles.feedback}>{notice}</div>}
+      {(notice || router.query.invited === "1") && <div className={styles.feedback}>{notice || "Invitation queued. The new account stays disabled until the staff member verifies the invitation and sets a password."}</div>}
       <section className={styles.panel}>
         <div className={styles.toolbar}>
           <SearchInput
@@ -141,24 +146,24 @@ export default function Users() {
                           </Link>
                           {user.role !== "OWNER" && (
                             <>
-                              <button
-                                className={styles.action}
-                                onClick={() =>
-                                  setPending({ type: "status", user })
-                                }
-                              >
-                                {user.status === "ACTIVE"
-                                  ? "Disable"
-                                  : "Enable"}
-                              </button>
-                              <button
-                                className={styles.action}
-                                onClick={() =>
-                                  setPending({ type: "reset", user })
-                                }
-                              >
-                                Reset password
-                              </button>
+                              {user.invitationPending && (
+                                <button
+                                  className={styles.action}
+                                  onClick={() => setPending({ type: "invite", user })}
+                                >
+                                  Resend invitation
+                                </button>
+                              )}
+                              {!user.invitationPending && (
+                                <>
+                                  <button className={styles.action} onClick={() => setPending({ type: "status", user })}>
+                                    {user.status === "ACTIVE" ? "Disable" : "Enable"}
+                                  </button>
+                                  <button className={styles.action} onClick={() => setPending({ type: "reset", user })}>
+                                    Reset password
+                                  </button>
+                                </>
+                              )}
                             </>
                           )}
                         </div>
@@ -181,12 +186,16 @@ export default function Users() {
         title={
           pending?.type === "reset"
             ? "Reset Staff Password"
-            : "Change Staff Status"
+            : pending?.type === "invite"
+              ? "Resend Staff Invitation"
+              : "Change Staff Status"
         }
         message={
           pending?.type === "reset"
-            ? `Generate a temporary password reset for ${pending?.user.name}?`
-            : `${pending?.user.status === "ACTIVE" ? "Disable" : "Enable"} ${pending?.user.name}?`
+            ? `Prepare a password reset for ${pending?.user.name}?`
+            : pending?.type === "invite"
+              ? `Send a new one-time invitation to ${pending?.user.name}? This will invalidate earlier invitation links.`
+              : `${pending?.user.status === "ACTIVE" ? "Disable" : "Enable"} ${pending?.user.name}?`
         }
         confirmLabel="Confirm"
         onCancel={() => setPending(null)}

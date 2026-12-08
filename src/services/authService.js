@@ -36,6 +36,16 @@ export const authService = {
       ? Promise.resolve({ success: true })
       : api.post("/auth/reset-password", { token, password }, { auth: false });
   },
+  verifyStaffInvitation(token) {
+    return api.post("/auth/staff/invitations/verify", { token }, { auth: false });
+  },
+  completeStaffInvitation(token, password) {
+    return api.post(
+      "/auth/staff/invitations/complete",
+      { token, password },
+      { auth: false },
+    );
+  },
   logout() {
     useAuthStore.getState().logout();
     return useMocks

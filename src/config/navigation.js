@@ -1,11 +1,37 @@
 import { PERMISSIONS as P } from "./permissions";
+import DashboardOutlinedIcon from "@mui/icons-material/DashboardOutlined";
+import Inventory2OutlinedIcon from "@mui/icons-material/Inventory2Outlined";
+import CategoryOutlinedIcon from "@mui/icons-material/CategoryOutlined";
+import BrandingWatermarkOutlinedIcon from "@mui/icons-material/BrandingWatermarkOutlined";
+import WarehouseOutlinedIcon from "@mui/icons-material/WarehouseOutlined";
+import MoveToInboxOutlinedIcon from "@mui/icons-material/MoveToInboxOutlined";
+import TuneOutlinedIcon from "@mui/icons-material/TuneOutlined";
+import SwapHorizOutlinedIcon from "@mui/icons-material/SwapHorizOutlined";
+import CompareArrowsOutlinedIcon from "@mui/icons-material/CompareArrowsOutlined";
+import ShoppingCartOutlinedIcon from "@mui/icons-material/ShoppingCartOutlined";
+import AutorenewOutlinedIcon from "@mui/icons-material/AutorenewOutlined";
+import InventoryOutlinedIcon from "@mui/icons-material/InventoryOutlined";
+import LocalShippingOutlinedIcon from "@mui/icons-material/LocalShippingOutlined";
+import TaskAltOutlinedIcon from "@mui/icons-material/TaskAltOutlined";
+import AssignmentReturnOutlinedIcon from "@mui/icons-material/AssignmentReturnOutlined";
+import DeliveryDiningOutlinedIcon from "@mui/icons-material/DeliveryDiningOutlined";
+import BusinessOutlinedIcon from "@mui/icons-material/BusinessOutlined";
+import RequestQuoteOutlinedIcon from "@mui/icons-material/RequestQuoteOutlined";
+import StorefrontOutlinedIcon from "@mui/icons-material/StorefrontOutlined";
+import ShoppingBagOutlinedIcon from "@mui/icons-material/ShoppingBagOutlined";
+import AssessmentOutlinedIcon from "@mui/icons-material/AssessmentOutlined";
+import PaymentsOutlinedIcon from "@mui/icons-material/PaymentsOutlined";
+import GroupOutlinedIcon from "@mui/icons-material/GroupOutlined";
+import AdminPanelSettingsOutlinedIcon from "@mui/icons-material/AdminPanelSettingsOutlined";
+import HistoryOutlinedIcon from "@mui/icons-material/HistoryOutlined";
+import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
 
 export const navigation = [
   {
     section: "Administration",
     label: "Dashboard",
     href: "/",
-    icon: "⌂",
+    icon: DashboardOutlinedIcon,
     permission: P.DASHBOARD_VIEW,
   },
 
@@ -13,53 +39,52 @@ export const navigation = [
     section: "Catalog",
     label: "Products",
     href: "/products",
-    icon: "▦",
+    icon: Inventory2OutlinedIcon,
     permission: P.PRODUCT_VIEW,
   },
   {
     label: "Categories",
     href: "/categories",
-    icon: "☷",
+    icon: CategoryOutlinedIcon,
     permission: P.CATEGORY_VIEW,
   },
-  { label: "Brands", href: "/brands", icon: "◆", permission: P.BRAND_VIEW },
+  { label: "Brands", href: "/brands", icon: BrandingWatermarkOutlinedIcon, permission: P.BRAND_VIEW },
 
   {
     section: "Inventory",
     label: "Inventory",
     href: "/inventory",
-    icon: "📦",
+    icon: WarehouseOutlinedIcon,
     permission: P.INVENTORY_VIEW,
-    badge: 7,
   },
   {
     label: "Stock In",
     href: "/inventory/stock-in",
-    icon: "↓",
+    icon: MoveToInboxOutlinedIcon,
     permission: P.INVENTORY_RECEIVE,
   },
   {
     label: "Adjustments",
     href: "/inventory/adjustments",
-    icon: "±",
+    icon: TuneOutlinedIcon,
     permission: P.INVENTORY_ADJUST,
   },
   {
     label: "Movements",
     href: "/inventory/movements",
-    icon: "⇄",
+    icon: SwapHorizOutlinedIcon,
     permission: P.INVENTORY_VIEW,
   },
   {
     label: "Warehouses",
     href: "/warehouses",
-    icon: "🏬",
+    icon: WarehouseOutlinedIcon,
     permission: P.WAREHOUSE_VIEW,
   },
   {
     label: "Transfers",
     href: "/warehouses/transfers",
-    icon: "⇆",
+    icon: CompareArrowsOutlinedIcon,
     permission: P.TRANSFER_VIEW,
   },
 
@@ -67,50 +92,49 @@ export const navigation = [
     section: "Orders",
     label: "Orders",
     href: "/orders",
-    icon: "▤",
+    icon: ShoppingCartOutlinedIcon,
     permission: P.ORDER_VIEW,
-    badge: 12,
   },
   {
     label: "Processing",
     href: "/orders?status=PROCESSING",
-    icon: "⚙",
+    icon: AutorenewOutlinedIcon,
     permission: P.ORDER_VIEW,
   },
   {
     label: "Packed",
     href: "/orders?status=PACKED",
-    icon: "📦",
+    icon: InventoryOutlinedIcon,
     permission: P.ORDER_VIEW,
   },
   {
     label: "Ready for Dispatch",
     href: "/orders?status=READY_FOR_DISPATCH",
-    icon: "✓",
+    icon: TaskAltOutlinedIcon,
     permission: P.ORDER_VIEW,
   },
   {
     label: "Shipped",
     href: "/orders?status=SHIPPED",
-    icon: "🚚",
+    icon: LocalShippingOutlinedIcon,
     permission: P.ORDER_VIEW,
   },
   {
     label: "Delivered",
     href: "/orders?status=DELIVERED",
-    icon: "●",
+    icon: TaskAltOutlinedIcon,
     permission: P.ORDER_VIEW,
   },
   {
     label: "Returns",
     href: "/orders/returns",
-    icon: "↩",
+    icon: AssignmentReturnOutlinedIcon,
     permission: P.ORDER_VIEW,
   },
   {
     label: "Deliveries",
     href: "/orders?view=deliveries",
-    icon: "◇",
+    icon: DeliveryDiningOutlinedIcon,
     permission: P.ORDER_VIEW,
   },
 
@@ -118,14 +142,13 @@ export const navigation = [
     section: "Wholesale",
     label: "Accounts",
     href: "/wholesale",
-    icon: "🏢",
+    icon: BusinessOutlinedIcon,
     permission: P.WHOLESALE_VIEW,
-    badge: 4,
   },
   {
     label: "Quotations",
     href: "/wholesale?view=quotations",
-    icon: "⌑",
+    icon: RequestQuoteOutlinedIcon,
     permission: P.WHOLESALE_VIEW,
   },
 
@@ -133,13 +156,13 @@ export const navigation = [
     section: "Procurement",
     label: "Suppliers",
     href: "/suppliers",
-    icon: "🏭",
+    icon: StorefrontOutlinedIcon,
     permission: P.SUPPLIER_VIEW,
   },
   {
     label: "Purchase Orders",
     href: "/purchase-orders",
-    icon: "🧾",
+    icon: ShoppingBagOutlinedIcon,
     permission: P.PURCHASE_ORDER_VIEW,
   },
 
@@ -147,13 +170,13 @@ export const navigation = [
     section: "Insights",
     label: "Reports",
     href: "/reports",
-    icon: "📊",
+    icon: AssessmentOutlinedIcon,
     permission: P.REPORT_OPERATIONAL,
   },
   {
     label: "Payments",
     href: "/payments",
-    icon: "💳",
+    icon: PaymentsOutlinedIcon,
     permission: P.PAYMENT_VIEW,
   },
 
@@ -161,15 +184,15 @@ export const navigation = [
     section: "System",
     label: "Users",
     href: "/users",
-    icon: "👥",
+    icon: GroupOutlinedIcon,
     permission: P.USER_MANAGE,
   },
-  { label: "Roles", href: "/roles", icon: "🔐", permission: P.ROLE_MANAGE },
-  { label: "Audit Logs", href: "/audit", icon: "⌚", permission: P.AUDIT_VIEW },
+  { label: "Roles", href: "/roles", icon: AdminPanelSettingsOutlinedIcon, permission: P.ROLE_MANAGE },
+  { label: "Audit Logs", href: "/audit", icon: HistoryOutlinedIcon, permission: P.AUDIT_VIEW },
   {
     label: "Settings",
     href: "/settings",
-    icon: "⚙",
+    icon: SettingsOutlinedIcon,
     permission: P.SETTINGS_MANAGE,
   },
 ];

@@ -76,7 +76,7 @@ export default function Sidebar() {
                 onClick={() => setSidebarOpen(false)}
                 className={`${styles.navItem} ${isActive(item) ? styles.active : ""}`}
               >
-                <span className={styles.navIcon}>{item.icon}</span>
+                <span className={styles.navIcon}><item.icon aria-hidden="true" fontSize="small" /></span>
                 {item.label}
                 {item.badge ? <span className={styles.badge}>{item.badge}</span> : null}
               </Link>

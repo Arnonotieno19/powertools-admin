@@ -59,6 +59,11 @@ export default function Login() {
         <section className={styles.card}>
           <h1>Sign in</h1>
           <p className={styles.subtitle}>Sign in to access ToolMart Admin.</p>
+          {router.query.invited === "1" && (
+            <div className={styles.success} role="status">
+              Your invitation is complete. Sign in with your new password.
+            </div>
+          )}
           {(error || router.query.reason === "session-expired") && (
             <div className={styles.error} role="alert">
               {error || "Your session has expired. Sign in again to continue."}

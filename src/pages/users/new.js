@@ -14,8 +14,9 @@ export default function NewUser() {
     setBusy(true);
     setError("");
     try {
-      const user = await userService.createUser(payload);
-      router.push(`/users/${user.id}`);
+      const { firstName, lastName, email, phone, role } = payload;
+      await userService.inviteUser({ firstName, lastName, email, phone, role });
+      router.push("/users?invited=1");
     } catch (err) {
       setError(err.message);
       setBusy(false);
@@ -25,11 +26,11 @@ export default function NewUser() {
     <AdminLayout permission={PERMISSIONS.USER_MANAGE}>
       <PageHeader
         title="Add Staff User"
-        description="Create an internal account. Owner accounts are protected."
+        description="Invite an internal staff member. They will verify the invitation and set their own password."
       />
       {error && <div className={styles.danger}>{error}</div>}
       <section className={styles.panel}>
-        <StaffUserForm onSubmit={save} busy={busy} />
+        <StaffUserForm onSubmit={save} busy={busy} inviteMode submitLabel="Send Invitation" />
       </section>
     </AdminLayout>
   );

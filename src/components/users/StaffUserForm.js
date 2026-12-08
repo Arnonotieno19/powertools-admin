@@ -9,6 +9,7 @@ export default function StaffUserForm({
   onSubmit,
   submitLabel = "Create Staff User",
   busy = false,
+  inviteMode = false,
 }) {
   const [form, setForm] = useState({
     firstName: "",
@@ -35,7 +36,7 @@ export default function StaffUserForm({
       setError("First name, last name and email are required.");
       return;
     }
-    if (!initialValue.id && form.temporaryPassword.length < 8) {
+    if (!initialValue.id && !inviteMode && form.temporaryPassword.length < 8) {
       setError("Temporary password must contain at least 8 characters.");
       return;
     }
@@ -50,6 +51,7 @@ export default function StaffUserForm({
           id="firstName"
           name="firstName"
           label="First Name"
+          autoComplete="given-name"
           value={form.firstName}
           onChange={change}
           required
@@ -58,6 +60,7 @@ export default function StaffUserForm({
           id="lastName"
           name="lastName"
           label="Last Name"
+          autoComplete="family-name"
           value={form.lastName}
           onChange={change}
           required
@@ -67,6 +70,7 @@ export default function StaffUserForm({
           name="email"
           type="email"
           label="Email"
+          autoComplete={inviteMode ? "off" : "email"}
           value={form.email}
           onChange={change}
           required
@@ -76,6 +80,7 @@ export default function StaffUserForm({
           id="phone"
           name="phone"
           label="Phone"
+          autoComplete="tel"
           value={form.phone}
           onChange={change}
         />
@@ -88,27 +93,31 @@ export default function StaffUserForm({
           options={roles}
           disabled={initialValue.role === "OWNER"}
         />
-        {!initialValue.id && (
+        {!initialValue.id && !inviteMode && (
           <Input
             id="temporaryPassword"
             name="temporaryPassword"
             type="password"
             label="Temporary Password"
+            autoComplete="new-password"
             value={form.temporaryPassword}
             onChange={change}
             required
           />
         )}
       </div>
-      <label className={styles.checkbox}>
-        <input
-          type="checkbox"
-          name="active"
-          checked={form.active}
-          onChange={change}
-        />{" "}
-        Active staff account
-      </label>
+      {(!inviteMode || initialValue.id) && (
+        <label className={styles.checkbox}>
+          <input
+            type="checkbox"
+            name="active"
+            checked={form.active}
+            onChange={change}
+          />{" "}
+          Active staff account
+        </label>
+      )}
+      {inviteMode && <div className={styles.notice}>The staff member will receive a secure 48-hour invitation link and create their own password before the account is enabled.</div>}
       <div className={styles.notice}>
         Owner accounts cannot be created or reassigned through normal staff
         management.
