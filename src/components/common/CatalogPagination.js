@@ -57,19 +57,24 @@ export default function CatalogPagination({
           px: 2,
           gap: 1,
           flexWrap: "wrap",
-          justifyContent: "space-between",
+          justifyContent: "flex-start",
         },
+        ".MuiTablePagination-spacer": { display: "none" },
         ".MuiTablePagination-selectLabel, .MuiTablePagination-displayedRows": {
           color: "#647285",
           fontSize: "12px",
           margin: "0 8px 0 0",
         },
+        ".MuiTablePagination-displayedRows": { marginLeft: "auto" },
         ".MuiTablePagination-select": {
           borderRadius: "4px",
           border: "1px solid #d6dce3",
           padding: "5px 24px 5px 8px",
         },
-        ".MuiTablePagination-actions": { marginLeft: 0 },
+        ".MuiTablePagination-actions": { marginLeft: 1 },
+        "@media (max-width: 600px)": {
+          ".MuiTablePagination-displayedRows": { marginLeft: 0 },
+        },
       }}
     />
   );
