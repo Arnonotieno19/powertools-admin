@@ -9,11 +9,18 @@
   min-width: 0;
   max-width: 100%;
 }
+.productForm {
+  max-width: 1180px;
+}
 .grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
   min-width: 0;
+  align-content: start;
+}
+.productGrid {
+  max-width: 1120px;
 }
 .form :is(input, select, textarea, button),
 .field,
@@ -54,6 +61,47 @@
 }
 .wide {
   grid-column: 1/-1;
+}
+.formSection {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.productSectionHeading {
+  display: grid;
+  gap: 5px;
+  margin-bottom: 2px;
+}
+.productSectionHeading h2,
+.productSectionTitle {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0;
+  color: var(--text, #192838);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: #ff9900;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+.productSectionHeading p {
+  max-width: 760px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.descriptionField {
+  grid-column: 1 / -1;
+  max-width: 900px;
+}
+.fieldHelp {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.4;
 }
 .notice {
   padding: 12px 14px;
@@ -138,6 +186,24 @@
   gap: 8px;
   font-size: 12px;
   font-weight: 700;
+}
+.productForm .checkbox {
+  justify-self: start;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 42px;
+  white-space: normal;
+}
+.productForm .checkbox input[type="checkbox"] {
+  width: 16px;
+  min-width: 16px;
+  height: 16px;
+  margin: 0;
+  flex: 0 0 16px;
+  accent-color: #ff9900;
+}
+.checkboxField {
+  grid-column: 1 / -1;
 }
 .subsection {
   border-top: 1px solid var(--border);

@@ -14,7 +14,7 @@ export default function SEOFields({ kind, name, brand = "", description = "", im
   const metaDescription = values.seoDescription || generatedDescription;
   return (
     <details className={styles.section}>
-      <summary>Search Engine Optimization (SEO) <span>Optional</span></summary>
+      <summary><strong>Search Engine Optimization (SEO)</strong> <span>Optional</span></summary>
       <p className={styles.help}>Search previews are illustrative. Leave overrides blank to generate metadata automatically from this record.</p>
       <button className={styles.restore} type="button" onClick={() => { onChange("seoTitle", ""); onChange("seoDescription", ""); onChange("imageAltText", ""); onChange("slug", ""); }}>Restore automatic defaults</button>
       <div className={styles.grid}>

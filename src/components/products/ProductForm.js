@@ -14,7 +14,7 @@ const blank = {
   name: "",
   sku: "",
   brand: "DCA",
-  category: "Drills & Drivers",
+  category: "",
   categoryId: "",
   subcategory: "",
   subcategoryId: "",
@@ -171,8 +171,13 @@ export default function ProductForm({
     );
   };
   return (
-    <form className={styles.form} onSubmit={submit}>
-      <div className={styles.grid}>
+    <form className={`${styles.form} ${styles.productForm}`} onSubmit={submit}>
+      <section className={styles.formSection} aria-labelledby="basic-product-details">
+        <div className={styles.productSectionHeading}>
+          <h2 id="basic-product-details">Basic Product Details</h2>
+          <p>Set the product identity, brand, category and catalogue status.</p>
+        </div>
+        <div className={`${styles.grid} ${styles.productGrid}`}>
         <Input
           id="name"
           label="Product Name"
@@ -222,6 +227,7 @@ export default function ProductForm({
             <option value="">{!selectedCategoryId ? "Select a category first" : subcategoriesLoading ? "Loading subcategories…" : subcategoriesError ? "Unable to load subcategories" : !subcategories.length ? "No subcategories available" : "No subcategory"}</option>
             {subcategories.map((item) => <option key={item.id} value={item.id} disabled={item.active === false && String(item.id) !== String(product?.subcategoryId || "") && item.name !== product?.subcategory}>{item.name}{item.active === false ? " (Disabled)" : ""}</option>)}
           </select>
+          <small className={styles.fieldHelp}>{selectedCategoryId ? "Choose a subcategory within the selected category, or leave this blank." : "Select a category before choosing a subcategory."}</small>
           {subcategoriesError && <div className={styles.danger} role="alert">{subcategoriesError} <button className={styles.retryButton} type="button" onClick={() => { setLoadedSubcategoryParentId(null); setSubcategoriesError(""); setSubcategoryRetry((count) => count + 1); }}>Retry</button></div>}
         </div>
         <Select
@@ -237,6 +243,52 @@ export default function ProductForm({
           value={form.status}
           onChange={(e) => update("status", e.target.value)}
         />
+        <label className={`${styles.checkbox} ${styles.checkboxField}`}>
+          <input
+            type="checkbox"
+            checked={form.featured}
+            onChange={(e) => update("featured", e.target.checked)}
+          />
+          <span>Featured product</span>
+        </label>
+        </div>
+      </section>
+
+      <section className={styles.formSection} aria-labelledby="product-descriptions">
+        <div className={styles.productSectionHeading}>
+          <h2 id="product-descriptions">Product Descriptions</h2>
+          <p>Add concise customer-facing copy and the full product description.</p>
+        </div>
+        <div className={`${styles.grid} ${styles.productGrid}`}>
+        <div className={`${styles.field} ${styles.descriptionField}`}>
+          <label htmlFor="shortDescription">Short Description</label>
+          <textarea
+            id="shortDescription"
+            required
+            rows={3}
+            value={form.shortDescription}
+            onChange={(e) => update("shortDescription", e.target.value)}
+          />
+        </div>
+        <div className={`${styles.field} ${styles.descriptionField}`}>
+          <label htmlFor="fullDescription">Full Description</label>
+          <textarea
+            id="fullDescription"
+            required
+            rows={6}
+            value={form.fullDescription}
+            onChange={(e) => update("fullDescription", e.target.value)}
+          />
+        </div>
+        </div>
+      </section>
+
+      <section className={styles.formSection} aria-labelledby="pricing-and-availability">
+        <div className={styles.productSectionHeading}>
+          <h2 id="pricing-and-availability">Pricing &amp; Product Configuration</h2>
+          <p>Configure retail and wholesale pricing, tax and product details.</p>
+        </div>
+        <div className={`${styles.grid} ${styles.productGrid}`}>
         <Input
           id="retailPrice"
           label="Retail Price (KES)"
@@ -246,7 +298,7 @@ export default function ProductForm({
           value={form.retailPrice}
           onChange={(e) => update("retailPrice", e.target.value)}
         />
-        <label className={styles.checkbox}>
+        <label className={`${styles.checkbox} ${styles.checkboxField}`}>
           <input type="checkbox" checked={Boolean(form.wholesaleEnabled)} onChange={(e) => update("wholesaleEnabled", e.target.checked)} />
           <span>Enable wholesale purchasing</span>
         </label>
@@ -308,38 +360,13 @@ export default function ProductForm({
           value={form.weight}
           onChange={(e) => update("weight", e.target.value)}
         />
-        <div className={`${styles.field} ${styles.wide}`}>
-          <label htmlFor="shortDescription">Short Description</label>
-          <textarea
-            id="shortDescription"
-            required
-            value={form.shortDescription}
-            onChange={(e) => update("shortDescription", e.target.value)}
-          />
         </div>
-        <div className={`${styles.field} ${styles.wide}`}>
-          <label htmlFor="fullDescription">Full Description</label>
-          <textarea
-            id="fullDescription"
-            required
-            value={form.fullDescription}
-            onChange={(e) => update("fullDescription", e.target.value)}
-          />
-        </div>
-        <label className={styles.checkbox}>
-          <input
-            type="checkbox"
-            checked={form.featured}
-            onChange={(e) => update("featured", e.target.checked)}
-          />{" "}
-          Featured product
-        </label>
-      </div>
+      </section>
       {canManageImages && (
-        <section className={styles.subsection}>
+        <section className={`${styles.subsection} ${styles.formSection}`} aria-labelledby="product-images-heading">
           <div className={styles.sectionHeading}>
             <div>
-              <h3>Product Images</h3>
+              <h2 id="product-images-heading" className={styles.productSectionTitle}>Product Images</h2>
               <p>
                 Add image URLs or upload files. The first image is primary;
                 maximum 5. {linkedImageCount + files.length}/5 added.
@@ -431,10 +458,10 @@ export default function ProductForm({
           </label>
         </section>
       )}
-      <section className={styles.subsection}>
+      <section className={`${styles.subsection} ${styles.formSection}`} aria-labelledby="product-specifications-heading">
         <div className={styles.sectionHeading}>
           <div>
-            <h3>Specifications</h3>
+            <h2 id="product-specifications-heading" className={styles.productSectionTitle}>Specifications</h2>
             <p>
               Add attributes appropriate to this product—voltage, RPM, torque,
               capacity, battery type, or any other specification.
@@ -483,7 +510,9 @@ export default function ProductForm({
           ))}
         </div>
       </section>
-      <SEOFields kind="product" name={form.name} brand={brands.find((item) => item.value === form.brand)?.label || form.brand} description={form.shortDescription} imageUrl={form.images.find((item) => item.url)?.url || ""} values={form} onChange={update} />
+      <section className={`${styles.subsection} ${styles.formSection}`}>
+        <SEOFields kind="product" name={form.name} brand={brands.find((item) => item.value === form.brand)?.label || form.brand} description={form.shortDescription} imageUrl={form.images.find((item) => item.url)?.url || ""} values={form} onChange={update} />
+      </section>
       <div className={styles.formActions}>
         <CatalogActionButton
           action={product ? "save" : "create"}
